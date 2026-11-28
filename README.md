@@ -9,6 +9,7 @@ KLU is a browser-based, bilingual (Turkish and English) simulator for learning L
 - 33 Linux commands across 28 lessons in Levels 0–3
 - Four interactive Git levels, including hands-on merge conflict resolution
 - Live virtual file tree and a separate sandbox mode
+- Live SVG Git commit and branch graph in the Git workspace
 - Linux command cheat sheet and Explore guide to external tools
 - Turkish and English interface and lesson content
 - Five themes, plus a custom accent color

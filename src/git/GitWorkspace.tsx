@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LessonPanel } from '../components/LessonPanel';
 import { TerminalView, type TerminalHandle } from '../terminal/TerminalView';
 import { FileTree } from '../components/FileTree';
+import { GitGraph } from './GitGraph';
 import { createRegistry } from '../core/commands';
 import { Shell } from '../core/shell/Shell';
 import { quotePath } from '../core/shell/parser';
@@ -57,6 +58,7 @@ export function GitWorkspace({ onBackToIntro, terminalTheme, initialLessonId }: 
   const localizedGitLevels = useMemo(() => localizeLevels(GIT_LEVELS, lang, true), [lang]);
 
   const [showFileTree, setShowFileTree] = useState(true);
+  const [sidePanel, setSidePanel] = useState<'tree' | 'graph'>('tree');
   const [mobileTab, setMobileTab] = useState<MobileTab>('lesson');
 
   const [gitShell] = useState(() => {
@@ -295,10 +297,20 @@ export function GitWorkspace({ onBackToIntro, terminalTheme, initialLessonId }: 
           <button
             type="button"
             className={`btn btn-small ${showFileTree ? 'btn-primary' : 'btn-ghost'}`}
-            onClick={() => setShowFileTree((prev) => !prev)}
+            onClick={() => {
+              if (sidePanel === 'graph') {
+                setSidePanel('tree');
+                setShowFileTree(true);
+              } else {
+                setShowFileTree((prev) => !prev);
+              }
+            }}
             title={t('gitWorkspace.treeToggleTitle')}
           >
             {t('gitWorkspace.treeBtn')}
+          </button>
+          <button type="button" className={`btn btn-small ${sidePanel === 'graph' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setShowFileTree(true); setSidePanel('graph'); }} title={t('gitWorkspace.graphToggleTitle')}>
+            {t('gitWorkspace.graphBtn')}
           </button>
         </div>
       </header>
@@ -319,7 +331,7 @@ export function GitWorkspace({ onBackToIntro, terminalTheme, initialLessonId }: 
         </button>
         {showFileTree && (
           <button className={mobileTab === 'tree' ? 'active' : ''} onClick={() => setMobileTab('tree')}>
-            {t('mobileTabs.fileTree')}
+            {sidePanel === 'tree' ? t('mobileTabs.fileTree') : t('gitWorkspace.graphBtn')}
           </button>
         )}
       </div>
@@ -377,12 +389,12 @@ export function GitWorkspace({ onBackToIntro, terminalTheme, initialLessonId }: 
 
         {showFileTree && (
           <aside className="panel panel-tree">
-            <FileTree
+            {sidePanel === 'tree' ? <FileTree
               fs={gitShell.fs}
               cwd={currentCwd}
               onSelectPath={handleTreeSelectPath}
               onResetFs={() => startLessonSession(t('terminal.sessionFsReset'))}
-            />
+            /> : <GitGraph fs={gitShell.fs} cwd={currentCwd} />}
           </aside>
         )}
       </main>

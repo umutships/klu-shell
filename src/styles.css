@@ -2320,6 +2320,20 @@ pre {
   width: 100%;
 }
 
+.git-graph-container { height: 100%; min-height: 0; overflow: auto; background: var(--panel); color: var(--text); }
+.git-graph-scroll { overflow: auto; padding: 12px; }
+.git-graph-svg { display: block; min-width: 100%; overflow: visible; }
+.git-graph-edge { fill: none; stroke: var(--accent); stroke-width: 2.5; opacity: .68; }
+.git-graph-node circle { fill: var(--panel); stroke: var(--accent); stroke-width: 3; }
+.git-graph-node.is-head circle { fill: var(--accent); }
+.git-graph-hash { fill: var(--text); font-size: 12px; font-weight: 700; }
+.git-graph-message { fill: var(--text-muted); font-size: 11px; }
+.git-graph-branch-badge { fill: var(--panel-hover); stroke: var(--border); }
+.git-graph-branch-label { fill: var(--text); font-size: 10px; font-weight: 600; }
+.git-graph-head { fill: var(--accent); font-size: 8px; font-weight: 800; text-anchor: end; }
+.git-graph-conflict { margin: 10px; padding: 9px 12px; border: 1px solid var(--red, #ef4444); border-radius: 8px; color: var(--text); background: color-mix(in srgb, var(--red, #ef4444) 14%, var(--panel)); font-weight: 700; }
+.git-graph-empty { display: grid; place-items: center; min-height: 180px; padding: 24px; color: var(--text-muted); text-align: center; }
+
 .git-ws-left {
   display: flex;
   align-items: center;

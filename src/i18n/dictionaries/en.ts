@@ -151,6 +151,14 @@ export const en: Dict = {
     progressText: '{done}/{total} lessons ({percent}%)',
     treeToggleTitle: 'Show/hide file tree',
     treeBtn: '🗂️ Tree',
+    graphToggleTitle: 'Show the live Git commit graph',
+    graphBtn: '🌳 Graph',
+  },
+  gitGraph: {
+    aria: 'Git commit and branch graph',
+    noRepo: 'No Git repository here yet. Run git init to start a repository.',
+    empty: 'This repository has no commits yet. Create a commit to see its history.',
+    conflict: 'Merge conflict in progress',
   },
   gitIntro: {
     notice: 'ℹ️ Notice: Interactive Git 1, Git 2, Git 3, and Git 4 lessons are ready! Click any card below to start practicing directly in the terminal.',

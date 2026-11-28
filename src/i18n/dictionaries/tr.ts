@@ -149,6 +149,14 @@ export const tr = {
     progressText: '{done}/{total} ders (%{percent})',
     treeToggleTitle: 'Dosya ağacını göster/gizle',
     treeBtn: '🗂️ Ağaç',
+    graphToggleTitle: 'Canlı Git commit grafiğini göster',
+    graphBtn: '🌳 Grafik',
+  },
+  gitGraph: {
+    aria: 'Git commit ve dal grafiği',
+    noRepo: 'Burada henüz Git deposu yok. Başlamak için git init çalıştır.',
+    empty: 'Bu depoda henüz commit yok. Geçmişi görmek için commit oluştur.',
+    conflict: 'Birleştirme çakışması sürüyor',
   },
   gitIntro: {
     notice: 'ℹ️ Bilgilendirme: Git 1, Git 2, Git 3 ve Git 4 uygulamalı dersleri hazır! Aşağıdaki kartlardan dilediğin konuya tıklayıp terminalde doğrudan pratik yapmaya başlayabilirsin.',
