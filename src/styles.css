@@ -157,6 +157,18 @@ pre {
   background: var(--bg-elev);
 }
 
+.git-right-panel {
+  width: 280px;
+  min-width: 260px;
+  flex-shrink: 0;
+}
+.git-graph-panel { overflow: auto; }
+.git-graph-container { flex: 1; min-width: 0; min-height: 0; overflow: auto; background: var(--panel); color: var(--text); }
+.git-graph-scroll { width: max-content; min-width: 100%; overflow: visible; padding: 12px; }
+.git-graph-svg { max-width: none; flex-shrink: 0; }
+.git-graph-head-badge { fill: var(--accent); }
+.git-graph-head-label { fill: var(--accent-contrast); font-size: 9px; font-weight: 800; }
+
 /* ------------------------------------------------------------------ header */
 .header {
   height: var(--header-h);
@@ -2320,9 +2332,7 @@ pre {
   width: 100%;
 }
 
-.git-graph-container { height: 100%; min-height: 0; overflow: auto; background: var(--panel); color: var(--text); }
-.git-graph-scroll { overflow: auto; padding: 12px; }
-.git-graph-svg { display: block; min-width: 100%; overflow: visible; }
+.git-graph-svg { display: block; overflow: visible; }
 .git-graph-edge { fill: none; stroke: var(--accent); stroke-width: 2.5; opacity: .68; }
 .git-graph-node circle { fill: var(--panel); stroke: var(--accent); stroke-width: 3; }
 .git-graph-node.is-head circle { fill: var(--accent); }
@@ -2654,6 +2664,11 @@ pre {
 }
 
 @media (max-width: 768px) {
+  .git-right-panel {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+  }
   .git-pipeline-diagram {
     flex-direction: column;
     gap: 8px;

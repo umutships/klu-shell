@@ -57,8 +57,7 @@ export function GitWorkspace({ onBackToIntro, terminalTheme, initialLessonId }: 
 
   const localizedGitLevels = useMemo(() => localizeLevels(GIT_LEVELS, lang, true), [lang]);
 
-  const [showFileTree, setShowFileTree] = useState(true);
-  const [sidePanel, setSidePanel] = useState<'tree' | 'graph'>('tree');
+  const [rightPanel, setRightPanel] = useState<'none' | 'tree' | 'graph'>('tree');
   const [mobileTab, setMobileTab] = useState<MobileTab>('lesson');
 
   const [gitShell] = useState(() => {
@@ -235,7 +234,7 @@ export function GitWorkspace({ onBackToIntro, terminalTheme, initialLessonId }: 
   const progressPercent = Math.round((completedLessonsCount / GIT_ALL_LESSONS.length) * 100);
 
   return (
-    <div className={`git-workspace-root ${showFileTree ? 'with-tree' : ''}`}>
+    <div className={`git-workspace-root ${rightPanel !== 'none' ? 'with-tree' : ''}`}>
       {/* Top Bar */}
       <header className="git-workspace-header">
         <div className="git-ws-left">
@@ -296,20 +295,20 @@ export function GitWorkspace({ onBackToIntro, terminalTheme, initialLessonId }: 
           </div>
           <button
             type="button"
-            className={`btn btn-small ${showFileTree ? 'btn-primary' : 'btn-ghost'}`}
+            className={`btn btn-small ${rightPanel === 'tree' ? 'btn-primary' : 'btn-ghost'}`}
+            aria-pressed={rightPanel === 'tree'}
             onClick={() => {
-              if (sidePanel === 'graph') {
-                setSidePanel('tree');
-                setShowFileTree(true);
-              } else {
-                setShowFileTree((prev) => !prev);
-              }
+              setRightPanel((prev) => prev === 'tree' ? 'none' : 'tree');
+              if (rightPanel === 'tree' && mobileTab === 'tree') setMobileTab('terminal');
             }}
             title={t('gitWorkspace.treeToggleTitle')}
           >
             {t('gitWorkspace.treeBtn')}
           </button>
-          <button type="button" className={`btn btn-small ${sidePanel === 'graph' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setShowFileTree(true); setSidePanel('graph'); }} title={t('gitWorkspace.graphToggleTitle')}>
+          <button type="button" className={`btn btn-small ${rightPanel === 'graph' ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={rightPanel === 'graph'} onClick={() => {
+            setRightPanel((prev) => prev === 'graph' ? 'none' : 'graph');
+            if (rightPanel === 'graph' && mobileTab === 'tree') setMobileTab('terminal');
+          }} title={t('gitWorkspace.graphToggleTitle')}>
             {t('gitWorkspace.graphBtn')}
           </button>
         </div>
@@ -329,15 +328,15 @@ export function GitWorkspace({ onBackToIntro, terminalTheme, initialLessonId }: 
         >
           {t('mobileTabs.terminal')}
         </button>
-        {showFileTree && (
+        {rightPanel !== 'none' && (
           <button className={mobileTab === 'tree' ? 'active' : ''} onClick={() => setMobileTab('tree')}>
-            {sidePanel === 'tree' ? t('mobileTabs.fileTree') : t('gitWorkspace.graphBtn')}
+            {rightPanel === 'tree' ? t('mobileTabs.fileTree') : t('gitWorkspace.graphBtn')}
           </button>
         )}
       </div>
 
       {/* Panels */}
-      <main className={`panels show-${mobileTab} layout-lessons ${showFileTree ? 'has-tree' : 'no-tree'}`}>
+      <main className={`panels show-${mobileTab} layout-lessons ${rightPanel !== 'none' ? 'has-tree' : 'no-tree'}`}>
         <section className="panel panel-lesson">
           <LessonPanel
             level={level}
@@ -387,9 +386,9 @@ export function GitWorkspace({ onBackToIntro, terminalTheme, initialLessonId }: 
           </div>
         </section>
 
-        {showFileTree && (
-          <aside className="panel panel-tree">
-            {sidePanel === 'tree' ? <FileTree
+        {rightPanel !== 'none' && (
+          <aside className={`panel panel-tree git-right-panel ${rightPanel === 'graph' ? 'git-graph-panel' : ''}`}>
+            {rightPanel === 'tree' ? <FileTree
               fs={gitShell.fs}
               cwd={currentCwd}
               onSelectPath={handleTreeSelectPath}
