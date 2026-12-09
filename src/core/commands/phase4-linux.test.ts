@@ -20,6 +20,7 @@ describe('phase 4 Linux commands', () => {
   it('printf formats common conversions', async () => {
     const { run } = createTestShell();
     expect((await run("printf '%s:%d:%%\\n' hello 12")).out).toBe('hello:12:%\n');
+    expect((await run("printf '%04d %x %.2f' 7 255 1.236")).out).toBe('0007 ff 1.24');
   });
 
   it('less prints file contents', async () => {
