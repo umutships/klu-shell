@@ -85,6 +85,7 @@ function generateHash(seed: string): string {
 }
 
 type Tree = Record<string, string>;
+interface StashRecord { base: string | null; index: Tree; working: Tree; message: string; timestamp: number; }
 
 /** Does repo-relative `relPath` fall under pathspec `spec` ('' = whole repo)? */
 function matchesSpec(relPath: string, spec: string): boolean {
@@ -748,6 +749,124 @@ export class GitRepo {
   }
 
   // ------------------------------------------------------------------ commit
+
+  /** Stage modifications and deletions of tracked files, excluding untracked paths. */
+  stageTrackedChanges(): number {
+    const head = this.getHeadCommit()?.tree ?? {};
+    const index = this.getIndex();
+    const tracked = new Set([...Object.keys(head), ...Object.keys(index)]);
+    const working = this.getWorkingFiles();
+    let changed = 0;
+    for (const path of tracked) {
+      if (working.has(path)) index[path] = working.get(path)!;
+      else delete index[path];
+      changed++;
+    }
+    this.saveIndex(index);
+    return changed;
+  }
+
+  private getStashes(): StashRecord[] {
+    const path = joinPath(this.gitDir, 'stash.json');
+    if (!this.fs.isFile(path)) return [];
+    try {
+      const value: unknown = JSON.parse(this.fs.readFile(path));
+      return Array.isArray(value) ? value.filter((item): item is StashRecord => !!item && typeof item === 'object' &&
+        !!(item as StashRecord).index && !!(item as StashRecord).working && typeof (item as StashRecord).message === 'string') : [];
+    } catch { return []; }
+  }
+
+  private saveStashes(stashes: StashRecord[]): void {
+    this.fs.writeFile(joinPath(this.gitDir, 'stash.json'), JSON.stringify(stashes, null, 2));
+  }
+
+  stashList(): StashRecord[] { return this.getStashes(); }
+
+  stashPush(message = 'WIP'): number {
+    const changed = this.getTrackedChanges();
+    if (!changed.length) return 0;
+    const base = this.getHeadCommit();
+    const tracked = new Set([...Object.keys(base?.tree ?? {}), ...Object.keys(this.getIndex())]);
+    const working = Object.fromEntries([...this.getWorkingFiles()].filter(([path]) => tracked.has(path)));
+    const record: StashRecord = { base: base?.hash ?? null, index: this.getIndex(), working, message, timestamp: this.fs.now() };
+    const stashes = this.getStashes();
+    stashes.unshift(record);
+    const headTree = base?.tree ?? {};
+    for (const path of new Set([...Object.keys(working), ...Object.keys(headTree)])) {
+      const abs = this.toAbsPath(path);
+      if (path in headTree) this.fs.assertCanWriteFile(abs);
+      else this.fs.assertCanWriteDirectory(dirname(abs));
+    }
+    this.applyTree(working, headTree);
+    this.saveIndex({ ...headTree });
+    this.saveStashes(stashes);
+    // Plain stash leaves untracked files in place.
+    return stashes.length;
+  }
+
+  stashApply(index = 0, pop = false): void {
+    const stashes = this.getStashes();
+    const stash = stashes[index];
+    if (!stash) throw new Error(`error: stash@{${index}} is invalid`);
+    if ((this.getHeadCommitHash() ?? null) !== stash.base) throw new Error('error: stash base does not match HEAD; refusing unsafe apply');
+    if (this.getTrackedChanges().length) throw new Error('error: local changes would be overwritten by stash apply');
+    const current = this.getHeadCommit()?.tree ?? {};
+    const collision = this.findOverwriteConflicts(current, stash.working);
+    if (collision.untracked.length) throw this.overwriteError(collision, 'checkout')!;
+    for (const path of new Set([...Object.keys(current), ...Object.keys(stash.working)])) {
+      if (current[path] === stash.working[path]) continue;
+      const abs = this.toAbsPath(path);
+      if (path in stash.working) this.fs.assertCanWriteFile(abs);
+      else this.fs.assertCanWriteDirectory(dirname(abs));
+    }
+    this.applyTree(current, stash.working);
+    this.saveIndex({ ...stash.index });
+    if (pop) { stashes.splice(index, 1); this.saveStashes(stashes); }
+  }
+
+  reset(mode: 'soft' | 'mixed' | 'hard', hash = 'HEAD'): void {
+    const target = hash === 'HEAD' ? this.getHeadCommit() : this.getCommit(hash);
+    if (!target) throw new Error(`fatal: ambiguous argument '${hash}': unknown revision`);
+    const branch = this.getCurrentBranch();
+    if (!branch) throw new Error('fatal: cannot reset a detached HEAD in this simulator');
+    if (mode === 'hard') {
+      const current = Object.fromEntries(this.getWorkingFiles());
+      const collision = this.findOverwriteConflicts(current, target.tree);
+      if (collision.untracked.length) throw this.overwriteError(collision, 'checkout')!;
+      for (const path of new Set([...Object.keys(current), ...Object.keys(target.tree)])) {
+        const abs = this.toAbsPath(path);
+        if (path in target.tree) this.fs.assertCanWriteFile(abs);
+        else this.fs.assertCanWriteDirectory(dirname(abs));
+      }
+      this.applyTree(current, target.tree);
+    }
+    if (mode !== 'soft') this.saveIndex({ ...target.tree });
+    this.setBranchHead(branch, target.hash);
+  }
+
+  revert(hash: string, author?: string): GitCommit {
+    const target = this.getCommit(hash);
+    if (!target) throw new Error(`fatal: bad revision '${hash}'`);
+    const before = target.parent ? this.getCommit(target.parent)?.tree ?? {} : {};
+    const current = this.getHeadCommit();
+    if (!current) throw new Error('fatal: cannot revert without a current commit');
+    if (this.getTrackedChanges().length) throw new Error('error: commit your changes before reverting');
+    const next = { ...current.tree };
+    const paths = new Set([...Object.keys(before), ...Object.keys(target.tree)]);
+    for (const path of paths) {
+      if (before[path] === target.tree[path]) continue;
+      if (current.tree[path] !== target.tree[path]) throw new Error(`CONFLICT: ${path} has changed since the selected commit`);
+      if (path in before) next[path] = before[path]; else delete next[path];
+    }
+    for (const path of new Set([...Object.keys(current.tree), ...Object.keys(next)])) {
+      const abs = this.toAbsPath(path);
+      if (path in next) this.fs.assertCanWriteFile(abs);
+      else this.fs.assertCanWriteDirectory(dirname(abs));
+    }
+    this.applyTree(current.tree, next);
+    this.saveIndex(next);
+    return this.createCommit(next, `Revert "${target.message}"`, author ?? this.fs.user);
+  }
 
   commit(message: string, author?: string): GitCommit {
     const mergeState = this.getMergeState();

@@ -24,6 +24,7 @@ Git 2 — farklar ve geri alma:
 Git 3 — dallar:
    branch     Dalları listeler, oluşturur veya siler
    switch     Başka bir dala geçer (-c: yeni dal oluşturup geçer)
+   checkout   Dala geçer (-b: yeni dal oluşturup geçer)
    merge      Bir dalı bulunulan dala birleştirir
 
 Git 4 — uzak depolar:
@@ -31,6 +32,9 @@ Git 4 — uzak depolar:
    remote     Uzak depo bağlantılarını yönetir (-v, add, remove)
    push       Commit'leri uzak depoya gönderir (-u: upstream ayarla)
    pull       Uzak depodaki değişiklikleri çeker ve birleştirir
+   stash      Değişiklikleri saklar (push, list, apply, pop; untracked korunur)
+   reset      HEAD ve index'i sıfırlar (--soft, --mixed, --hard)
+   revert     Ters değişikliği yeni commit olarak oluşturur
 
 Ayrıntılı bilgi için: man git
 `;
@@ -51,6 +55,7 @@ Git 2 — diff and restore:
 Git 3 — branches:
    branch     List, create, or delete branches
    switch     Switch branches (-c: create and switch)
+   checkout   Check out branches (-b: create and switch)
    merge      Join two or more development histories together
 
 Git 4 — remotes:
@@ -58,6 +63,9 @@ Git 4 — remotes:
    remote     Manage set of tracked repositories (-v, add, remove)
    push       Update remote refs along with associated objects
    pull       Fetch from and integrate with another repository
+   stash      Save and restore tracked working changes (push, list, apply, pop)
+   reset      Reset HEAD and index (--soft, --mixed, --hard)
+   revert     Record a reversing change in a new commit
 
 For more information: man git
 `;
@@ -86,7 +94,7 @@ function conflictLine(c: GitConflict, branch: string, displayPath: (path: string
 export const git: CommandDefinition = {
   name: 'git',
   summary:
-    'Sanal sürüm kontrol sistemi (init, status, add, commit, log, diff, restore, branch, switch, merge, clone, remote, push, pull)',
+    'Sanal sürüm kontrol sistemi (init, status, add, commit, log, diff, restore, branch, switch, checkout, merge, stash, reset, revert, clone, remote, push, pull)',
   usage: 'git <alt-komut> [seçenekler]',
   completion: 'files',
   manPage: `AD
@@ -149,11 +157,25 @@ ALT KOMUTLAR (Git 3)
         göre günceller. Kaydedilmemiş değişiklikler kaybolacaksa geçişi durdurur.
         -c yeni bir dal oluşturup doğrudan o dala geçer.
 
+    checkout [-b | --branch] <dal>
+        Bir dala geçer; -b veya --branch yeni dal oluşturup geçiş yapar.
+
     merge <dal> | --abort
         Dalı bulunulan dala birleştirir: mümkünse fast-forward yapar,
         değilse merge commit oluşturur. Aynı dosya iki dalda farklı
         değiştirilmişse çakışma (conflict) bildirir; çakışmayı düzeltip
         'git add' + 'git commit' ile bitirebilir ya da --abort ile iptal edebilirsin.
+
+    stash [push | list | apply | pop]
+        Takip edilen dosyalardaki değişiklikleri saklar ve geri yükler.
+        Untracked dosyalar stash kapsamına alınmaz ve çalışma alanında kalır.
+
+    reset [--soft | --mixed | --hard] [commit]
+        HEAD'i hedef commit'e taşır. --soft index'i, --mixed yalnızca index'i,
+        --hard ise index ve çalışma ağacını hedefe göre günceller.
+
+    revert <commit>
+        Commit'in ters değişikliğini yeni bir commit olarak kaydeder.
 
 ALT KOMUTLAR (Git 4)
     clone <url> [klasor]
@@ -274,9 +296,17 @@ ALT KOMUTLAR (Git 4)
     // git commit -m "msg"
     if (sub === 'commit') {
       let message: string | null = null;
+      let autoStage = false;
 
       for (let i = 0; i < subargs.length; i++) {
         const a = subargs[i];
+        if (a === '-a' || a === '--all') { autoStage = true; continue; }
+        if (a === '-am' || a === '-ma') {
+          autoStage = true;
+          if (i + 1 >= subargs.length) { ctx.stderr("error: switch 'm' requires a value\n"); return 1; }
+          message = subargs[++i];
+          continue;
+        }
         if (a === '-m' || a === '--message') {
           if (i + 1 >= subargs.length) {
             ctx.stderr("error: switch 'm' requires a value\n");
@@ -293,11 +323,17 @@ ALT KOMUTLAR (Git 4)
         }
       }
 
+      if (autoStage) {
+        try { repo.stageTrackedChanges(); }
+        catch (err) { ctx.stderr(`${errMsg(err)}\n`); return 1; }
+      }
+
       // While concluding a merge, the prepared merge message is the default.
       const mergeState = repo.getMergeState();
       if (message === null && mergeState) {
         message = mergeState.message;
       }
+      if (message === null && autoStage) message = 'Update tracked files';
 
       if (message === null) {
         ctx.stderr("error: switch 'm' requires a value\n");
@@ -472,6 +508,26 @@ ALT KOMUTLAR (Git 4)
       }
     }
 
+    // git checkout [-b | --branch] <branch>
+    if (sub === 'checkout') {
+      let create = false;
+      const names: string[] = [];
+      for (const a of subargs) {
+        if (a === '-b' || a === '--branch') create = true;
+        else if (a.startsWith('-')) { ctx.stderr(`error: unknown option '${a}'\n`); return 129; }
+        else names.push(a);
+      }
+      if (names.length !== 1) { ctx.stderr(names.length ? 'fatal: only one reference expected\n' : 'fatal: missing branch or commit argument\n'); return 128; }
+      const name = canonicalBranchName(names[0]);
+      try {
+        const { alreadyOn } = repo.switchBranch(name, { create });
+        if (alreadyOn) ctx.stdout(`Already on '${ctx.shell.displayName(name)}'\n`);
+        else if (create) ctx.stdout(`Switched to a new branch '${ctx.shell.displayName(name)}'\n`);
+        else ctx.stdout(`Switched to branch '${ctx.shell.displayName(name)}'\n`);
+        return 0;
+      } catch (err) { ctx.stderr(`${errMsg(err)}\n`); return 1; }
+    }
+
     // git switch [-c] <branch>
     if (sub === 'switch') {
       let create = false;
@@ -503,6 +559,57 @@ ALT KOMUTLAR (Git 4)
         ctx.stderr(`${errMsg(err)}\n`);
         return 1;
       }
+    }
+
+    if (sub === 'stash') {
+      const action = subargs[0] === 'push' || subargs[0] === 'list' || subargs[0] === 'pop' || subargs[0] === 'apply' ? subargs[0] : 'push';
+      const rest = action === subargs[0] ? subargs.slice(1) : subargs;
+      try {
+        if (action === 'list') {
+          repo.stashList().forEach((entry, i) => ctx.stdout(`stash@{${i}}: WIP on ${repo.getCurrentBranch() ?? 'HEAD'}: ${entry.message}\n`));
+          return 0;
+        }
+        if (action === 'push') {
+          let message = 'WIP';
+          if (rest.length) {
+            if (rest[0] === '-m' && rest[1]) message = rest[1];
+            else if (rest[0].startsWith('-m') && rest[0].length > 2) message = rest[0].slice(2);
+            else if (rest[0] !== '--') { ctx.stderr(`error: unsupported stash push option '${rest[0]}'\n`); return 129; }
+          }
+          const count = repo.stashPush(message);
+          ctx.stdout(count ? `Saved working directory and index state ${message}\n` : 'No local changes to save\n');
+          return 0;
+        }
+        if (rest.length) { ctx.stderr(`error: unsupported argument '${rest[0]}'\n`); return 129; }
+        repo.stashApply(0, action === 'pop');
+        if (action === 'pop') ctx.stdout('Dropped refs/stash@{0}\n');
+        return 0;
+      } catch (err) { ctx.stderr(`${errMsg(err)}\n`); return 1; }
+    }
+
+    if (sub === 'reset') {
+      let mode: 'soft' | 'mixed' | 'hard' = 'mixed';
+      let hash = 'HEAD';
+      let seenMode = false;
+      for (const arg of subargs) {
+        if (arg === '--soft' || arg === '--mixed' || arg === '--hard') {
+          if (seenMode) { ctx.stderr('fatal: reset mode specified more than once\n'); return 128; }
+          mode = arg.slice(2) as typeof mode; seenMode = true;
+        } else if (arg.startsWith('-')) { ctx.stderr(`fatal: unknown option '${arg}'\n`); return 128; }
+        else if (hash === 'HEAD') hash = arg;
+        else { ctx.stderr('fatal: too many arguments\n'); return 128; }
+      }
+      try { repo.reset(mode, hash); return 0; }
+      catch (err) { ctx.stderr(`${errMsg(err)}\n`); return 1; }
+    }
+
+    if (sub === 'revert') {
+      if (subargs.length !== 1 || subargs[0].startsWith('-')) { ctx.stderr('usage: git revert <commit>\n'); return 129; }
+      try {
+        const commit = repo.revert(subargs[0], ctx.shell.username);
+        ctx.stdout(`[${ctx.shell.displayName(repo.getCurrentBranch() ?? 'main')} ${commit.shortHash}] ${ctx.shell.displayText(commit.message)}\n`);
+        return 0;
+      } catch (err) { ctx.stderr(`${errMsg(err)}\n`); return 1; }
     }
 
     // git merge <branch> | --abort
