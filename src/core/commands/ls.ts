@@ -1,4 +1,4 @@
-import { modeString, nodeSize, type FsNode } from '../fs/VirtualFS';
+import { fsErrorMessage, modeString, nodeSize, type FsNode } from '../fs/VirtualFS';
 import type { CommandContext, CommandDefinition } from '../shell/types';
 import { color, tryParseArgs } from './_utils';
 
@@ -109,7 +109,13 @@ UZUN BİÇİM (ls -l)
 
     for (const target of targets) {
       const abs = ctx.resolve(target);
-      const node = ctx.fs.tryLookup(abs);
+      let node: FsNode | null;
+      try { node = ctx.fs.tryLookup(abs); }
+      catch (error) {
+        ctx.stderr(`ls: cannot access '${ctx.shell.displayPath(target)}': ${fsErrorMessage(error)}\n`);
+        exitCode = 2;
+        continue;
+      }
       if (!node) {
         ctx.stderr(`ls: cannot access '${ctx.shell.displayPath(target)}': No such file or directory\n`);
         exitCode = 2;
@@ -135,8 +141,14 @@ UZUN BİÇİM (ls -l)
       const d = queue[idx];
       if (visited.has(d.abs)) continue;
       visited.add(d.abs);
-      let entries: Entry[] = ctx.fs
-        .readdir(d.abs)
+      let children: FsNode[];
+      try { children = ctx.fs.readdir(d.abs); }
+      catch (error) {
+        ctx.stderr(`ls: cannot open directory '${d.label}': ${fsErrorMessage(error)}\n`);
+        exitCode = 2;
+        continue;
+      }
+      let entries: Entry[] = children
         .filter((n) => showHidden || !n.name.startsWith('.'))
         .map((n) => ({ name: n.name, node: n }));
       if (showAll) {

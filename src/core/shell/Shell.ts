@@ -300,28 +300,35 @@ export class Shell {
       let captured = '';
       let stdoutRedirect: { path: string; append: boolean } | null = null;
       let stderrRedirect: { path: string; append: boolean } | null = null;
+      let stderrToStdout = false;
       let redirectError = false;
 
       for (const r of cmd.redirects) {
-        const path = this.resolvePath(r.target.value, this.cwd);
+        const target = r.target.expand?.(this.env) ?? r.target.value;
+        if (r.op === '2>&1') {
+          stderrToStdout = true;
+          stderrRedirect = null;
+          continue;
+        }
+        const path = this.resolvePath(target, this.cwd);
         if (r.op === '<') {
           try {
-            stdin = this.fs.readFile(path);
+            stdin = target === '/dev/null' ? '' : this.fs.readFile(path);
           } catch (err) {
-            term.stderr(`bash: ${r.target.value}: ${fsErrorMessage(err)}\n`);
+            term.stderr(`bash: ${target}: ${fsErrorMessage(err)}\n`);
             redirectError = true;
           }
         } else {
-          const target = { path, append: r.op.endsWith('>>') };
+          const redirectTarget = { path, append: r.op.endsWith('>>') };
           // Create/truncate the file immediately, like bash does.
           try {
-            if (!target.append || !this.fs.exists(path)) this.fs.writeFile(path, '');
+            if (target !== '/dev/null' && (!redirectTarget.append || !this.fs.exists(path))) this.fs.writeFile(path, '');
           } catch (err) {
-            term.stderr(`bash: ${r.target.value}: ${fsErrorMessage(err)}\n`);
+            term.stderr(`bash: ${target}: ${fsErrorMessage(err)}\n`);
             redirectError = true;
           }
-          if (r.op.startsWith('2')) stderrRedirect = target;
-          else stdoutRedirect = target;
+          if (r.op.startsWith('2')) { stderrRedirect = redirectTarget; stderrToStdout = false; }
+          else stdoutRedirect = redirectTarget;
         }
       }
       if (redirectError) {
@@ -351,7 +358,12 @@ export class Shell {
           else captured += text;
         },
         stderr: (text) => {
-          if (stderrRedirect) errBuffer += localizeCommandError(text, this.lang);
+          if (stderrToStdout) {
+            const localized = localizeCommandError(text, this.lang);
+            if (stdoutRedirect) captured += localized;
+            else if (toTerminal) term.stdout(localized);
+            else captured += localized;
+          } else if (stderrRedirect) errBuffer += localizeCommandError(text, this.lang);
           else term.stderr(text);
         },
         resolve: (p) => this.resolvePath(p, this.cwd),
@@ -359,8 +371,8 @@ export class Shell {
 
       exitCode = await this.runCommand(argv, ctx);
 
-      if (stdoutRedirect) this.fs.writeFile(stdoutRedirect.path, captured, { append: true });
-      if (stderrRedirect) this.fs.writeFile(stderrRedirect.path, errBuffer, { append: true });
+      if (stdoutRedirect && stdoutRedirect.path !== '/dev/null') this.fs.writeFile(stdoutRedirect.path, captured, { append: true });
+      if (stderrRedirect && stderrRedirect.path !== '/dev/null') this.fs.writeFile(stderrRedirect.path, errBuffer, { append: true });
       stdin = stdoutRedirect ? '' : captured;
     }
     return exitCode;

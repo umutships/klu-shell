@@ -1,6 +1,22 @@
 import type { CommandDocTranslation } from '../../types';
 
 export const EN_COMMAND_DOCS: Record<string, CommandDocTranslation> = {
+  rmdir: {
+    summary: 'Remove empty directories.', usage: 'rmdir DIRECTORY...',
+    manPage: `NAME\n    rmdir - remove empty directories\n\nSYNOPSIS\n    rmdir DIRECTORY...\n\nDESCRIPTION\n    Remove directories only when they are empty.`,
+  },
+  tr: {
+    summary: 'Translate or delete characters from standard input.', usage: 'tr [-d] SET1 [SET2]',
+    manPage: `NAME\n    tr - translate or delete characters\n\nSYNOPSIS\n    tr [-d] SET1 [SET2]\n\nDESCRIPTION\n    Translate characters from standard input, or delete SET1 characters with -d.`,
+  },
+  printf: {
+    summary: 'Format and print data.', usage: 'printf FORMAT [ARGUMENT]...',
+    manPage: `NAME\n    printf - format and print data\n\nSYNOPSIS\n    printf FORMAT [ARGUMENT]...\n\nDESCRIPTION\n    Supported conversions include %s, %d, %f, %b and %%.`,
+  },
+  less: {
+    summary: 'Display file contents.', usage: 'less [FILE...]',
+    manPage: `NAME\n    less - display file contents\n\nSYNOPSIS\n    less [FILE...]\n\nDESCRIPTION\n    Display file contents. This browser simulator prints the content without interactive paging.`,
+  },
   pwd: {
     summary: 'Print current working directory.',
     usage: 'pwd',
@@ -15,7 +31,7 @@ DESCRIPTION
   },
   ls: {
     summary: 'List directory contents.',
-    usage: 'ls [-a] [-l] [-la] [PATH...]',
+    usage: 'ls [-a] [-l] [-R] [PATH...]',
     manPage: `NAME
     ls - list directory contents
 
@@ -30,7 +46,9 @@ OPTIONS
     -a, --all
         do not ignore entries starting with . (shows hidden files)
     -l
-        use a long listing format (permissions, owner, size, date)`,
+        use a long listing format (permissions, owner, size, date)
+    -R, --recursive
+        list subdirectories recursively`,
   },
   cd: {
     summary: 'Change the shell working directory.',

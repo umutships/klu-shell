@@ -12,7 +12,7 @@
  */
 
 export type ListOperator = ';' | '&&' | '||';
-export type RedirectOp = '>' | '>>' | '<' | '2>' | '2>>';
+export type RedirectOp = '>' | '>>' | '<' | '2>' | '2>>' | '2>&1';
 
 export interface Word {
   value: string;
@@ -58,7 +58,7 @@ export interface ParseEnv {
   home: string;
 }
 
-const OPERATORS = ['&&', '||', '2>>', '>>', '2>', '|', ';', '>', '<', '&'];
+const OPERATORS = ['&&', '||', '2>&1', '2>>', '>>', '2>', '|', ';', '>', '<', '&'];
 
 export function tokenize(input: string, env: ParseEnv): Token[] {
   const tokens: Token[] = [];
@@ -193,6 +193,9 @@ export function parse(input: string, env: ParseEnv): CommandList {
         current.redirects.push({ op: tok.op, target: target.word });
         break;
       }
+      case '2>&1':
+        current.redirects.push({ op: tok.op, target: { value: '&1', glob: false } });
+        break;
       case '|':
         finishCommand('|');
         break;
