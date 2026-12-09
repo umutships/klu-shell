@@ -300,13 +300,13 @@ export class Shell {
       let captured = '';
       let stdoutRedirect: { path: string; append: boolean } | null = null;
       let stderrRedirect: { path: string; append: boolean } | null = null;
-      let stderrToStdout = false;
+      let stderrToStdout: { path: string; append: boolean } | 'default' | null = null;
       let redirectError = false;
 
       for (const r of cmd.redirects) {
         const target = r.target.expand?.(this.env) ?? r.target.value;
         if (r.op === '2>&1') {
-          stderrToStdout = true;
+          stderrToStdout = stdoutRedirect ? { ...stdoutRedirect } : 'default';
           stderrRedirect = null;
           continue;
         }
@@ -327,7 +327,7 @@ export class Shell {
             term.stderr(`bash: ${target}: ${fsErrorMessage(err)}\n`);
             redirectError = true;
           }
-          if (r.op.startsWith('2')) { stderrRedirect = redirectTarget; stderrToStdout = false; }
+          if (r.op.startsWith('2')) { stderrRedirect = redirectTarget; stderrToStdout = null; }
           else stdoutRedirect = redirectTarget;
         }
       }
@@ -360,9 +360,11 @@ export class Shell {
         stderr: (text) => {
           if (stderrToStdout) {
             const localized = localizeCommandError(text, this.lang);
-            if (stdoutRedirect) captured += localized;
-            else if (toTerminal) term.stdout(localized);
-            else captured += localized;
+            if (stderrToStdout === 'default') {
+              if (isLast) term.stdout(localized);
+              else captured += localized;
+            } else if (stderrToStdout.path === stdoutRedirect?.path) captured += localized;
+            else if (stderrToStdout.path !== '/dev/null') errBuffer += localized;
           } else if (stderrRedirect) errBuffer += localizeCommandError(text, this.lang);
           else term.stderr(text);
         },
@@ -372,7 +374,9 @@ export class Shell {
       exitCode = await this.runCommand(argv, ctx);
 
       if (stdoutRedirect && stdoutRedirect.path !== '/dev/null') this.fs.writeFile(stdoutRedirect.path, captured, { append: true });
+      const mergedTarget = stderrToStdout && stderrToStdout !== 'default' ? stderrToStdout : null;
       if (stderrRedirect && stderrRedirect.path !== '/dev/null') this.fs.writeFile(stderrRedirect.path, errBuffer, { append: true });
+      else if (mergedTarget && mergedTarget.path !== '/dev/null' && mergedTarget.path !== stdoutRedirect?.path) this.fs.writeFile(mergedTarget.path, errBuffer, { append: true });
       stdin = stdoutRedirect ? '' : captured;
     }
     return exitCode;

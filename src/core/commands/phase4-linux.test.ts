@@ -42,6 +42,12 @@ describe('phase 4 Linux commands', () => {
     expect(merged.err).toBe('');
     await run('cat /tmp/not-here > /tmp/merged 2>&1');
     expect(fs.readFile('/tmp/merged')).toContain('dosya');
+    const ordered = await run('cat /tmp/not-here 2>&1 > /tmp/later');
+    expect(ordered.out).toContain('dosya');
+    expect(fs.readFile('/tmp/later')).toBe('');
+    await run('cat /tmp/not-here > /tmp/first 2>&1 > /tmp/second');
+    expect(fs.readFile('/tmp/first')).toContain('dosya');
+    expect(fs.readFile('/tmp/second')).toBe('');
     await run('echo hidden > /dev/null');
     expect(fs.exists('/dev/null')).toBe(false);
     expect((await run('cat < /dev/null')).out).toBe('');
