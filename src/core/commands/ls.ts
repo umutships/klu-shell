@@ -63,7 +63,7 @@ function totalBlocks(entries: Entry[]): number {
 export const ls: CommandDefinition = {
   name: 'ls',
   summary: 'Dizin içeriğini listeler.',
-  usage: 'ls [-alA1] [DOSYA]...',
+  usage: 'ls [-alA1R] [DOSYA]...',
   completion: 'files',
   manPage: `AD
     ls - dizin içeriğini listeler (list)
@@ -81,6 +81,7 @@ SEÇENEKLER
     -A, --almost-all   . ve .. hariç gizli dosyaları da göster
     -l                 uzun liste biçimi (izinler, sahip, boyut, tarih)
     -1                 her satıra bir dosya
+    -R, --recursive    alt dizinleri özyinelemeli listele
 
 UZUN BİÇİM (ls -l)
     drwxr-xr-x 2 kullanici kullanici 4096 Nov 19 10:00 Belgeler
@@ -92,13 +93,14 @@ UZUN BİÇİM (ls -l)
     ls -la        gizli dosyalarla birlikte, uzun biçimde listele
     ls /etc       /etc dizinini listele`,
   run(args, ctx) {
-    const parsed = tryParseArgs(ctx, args, 'alA1', { all: 'a', 'almost-all': 'A' }, 2);
+    const parsed = tryParseArgs(ctx, args, 'alA1R', { all: 'a', 'almost-all': 'A', recursive: 'R' }, 2);
     if (!parsed) return 2;
     const { flags, operands } = parsed;
     const showAll = flags.has('a');
     const showHidden = showAll || flags.has('A');
     const long = flags.has('l');
     const onePerLine = flags.has('1');
+    const recursive = flags.has('R');
     const targets = operands.length ? operands : ['.'];
 
     let exitCode = 0;
@@ -127,7 +129,12 @@ UZUN BİÇİM (ls -l)
 
     let out = render(files);
     const multiple = targets.length > 1;
-    dirs.forEach((d, idx) => {
+    const visited = new Set<string>();
+    const queue = [...dirs];
+    for (let idx = 0; idx < queue.length; idx++) {
+      const d = queue[idx];
+      if (visited.has(d.abs)) continue;
+      visited.add(d.abs);
       let entries: Entry[] = ctx.fs
         .readdir(d.abs)
         .filter((n) => showHidden || !n.name.startsWith('.'))
@@ -145,10 +152,16 @@ UZUN BİÇİM (ls -l)
         return sortKey(nameA, locale).localeCompare(sortKey(nameB, locale), locale) || nameA.localeCompare(nameB, locale);
       });
       if (out || idx > 0) out += '\n';
-      if (multiple || files.length) out += `${d.label}:\n`;
+      if (multiple || files.length || recursive) out += `${d.label}:\n`;
       if (long) out += `total ${totalBlocks(entries)}\n`;
       out += render(entries);
-    });
+      if (recursive) {
+        for (const entry of entries) {
+          if (entry.name === '.' || entry.name === '..' || entry.node.type !== 'dir') continue;
+          queue.push({ label: `${d.label.replace(/\/$/, '')}/${entry.name}`, abs: ctx.fs.resolve(entry.name, d.abs) });
+        }
+      }
+    }
 
     ctx.stdout(out);
     return exitCode;

@@ -41,6 +41,10 @@ import { stat } from './stat';
 import { realpath } from './realpath';
 import { basename } from './basename';
 import { git } from './git';
+import { rmdir } from './rmdir';
+import { tr } from './tr';
+import { printf } from './printf';
+import { less } from './less';
 
 export const ALL_COMMANDS: CommandDefinition[] = [
   pwd,
@@ -53,6 +57,10 @@ export const ALL_COMMANDS: CommandDefinition[] = [
   cp,
   mv,
   rm,
+  rmdir,
+  tr,
+  printf,
+  less,
   clear,
   help,
   man,
