@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { createRegistry } from '../core/commands';
 import { createDefaultFS } from '../core/fs/defaultTree';
 import { Shell } from '../core/shell/Shell';
@@ -9,6 +9,9 @@ import type { Lang } from '../i18n/types';
 import { localizeLesson } from '../i18n/localize';
 import { runLessonSetupCommands } from './session';
 import { evaluateCheck, evaluateCommand, isReadOnlyGitCommand, isWrongAttempt } from './validator';
+import { loadLanguageResources } from '../i18n/loadLanguage';
+
+beforeAll(() => loadLanguageResources('en'));
 
 function sessionFor(lesson: Lesson, lang: Lang = 'tr') {
   const { cwd, processes, ...seed } = lesson.setup ?? {};

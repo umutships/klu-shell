@@ -6,6 +6,7 @@ import {
   MAX_TOTAL_SIZE,
   modeString,
   VirtualFS,
+  createUserFileSystemView,
   type DirNode,
   type FsNode,
 } from './VirtualFS';
@@ -329,6 +330,81 @@ describe('VirtualFS operations', () => {
       expect(fs.lookup('/dir').mode).toBe(0o700);
       expect(fs.lookup('/dir/sub.txt').mode).toBe(0o700);
     });
+  });
+});
+
+describe('VirtualFS permission boundary', () => {
+  it('enforces file and directory mode bits through the shell filesystem view', () => {
+    const hostFs = createDefaultFS();
+    const userFs = createUserFileSystemView(hostFs);
+
+    expect(userFs.lookup('/root').type).toBe('dir');
+    expect(() => userFs.assertCanEnterDirectory('/root')).toThrowError(expect.objectContaining({ code: 'EACCES' }));
+    expect(() => userFs.readFile('/root/.bashrc')).toThrowError(expect.objectContaining({ code: 'EACCES' }));
+    expect(() => userFs.writeFile('/etc/hostile', 'x')).toThrowError(expect.objectContaining({ code: 'EACCES' }));
+    expect(userFs.readFile('/etc/hostname')).toBe('klu\n');
+
+    hostFs.writeFile('/home/kullanici/private.txt', 'secret');
+    hostFs.chmod('/home/kullanici/private.txt', 0o000);
+    expect(() => userFs.readFile('/home/kullanici/private.txt')).toThrowError(expect.objectContaining({ code: 'EACCES' }));
+    expect(() => userFs.writeFile('/home/kullanici/private.txt', 'overwritten')).toThrowError(expect.objectContaining({ code: 'EACCES' }));
+    expect(userFs.lookup('/home/kullanici/private.txt')).toMatchObject({ content: '', byteSize: 6 });
+    expect((userFs.lookup('/home') as DirNode).children).toEqual(Object.create(null));
+
+    hostFs.chmod('/home/kullanici/private.txt', 0o644);
+    userFs.chmod('/home/kullanici/private.txt', (mode) => mode & ~0o200);
+    expect(() => userFs.writeFile('/home/kullanici/private.txt', 'overwritten')).toThrowError(expect.objectContaining({ code: 'EACCES' }));
+  });
+
+  it('requires directory execute and read bits and parent write plus execute', () => {
+    const hostFs = createDefaultFS();
+    const userFs = createUserFileSystemView(hostFs);
+    hostFs.mkdir('/home/kullanici/locked');
+    hostFs.writeFile('/home/kullanici/locked/file', 'x');
+    hostFs.chmod('/home/kullanici/locked', 0o600);
+
+    expect(() => userFs.lookup('/home/kullanici/locked/file')).toThrowError(expect.objectContaining({ code: 'EACCES' }));
+    expect(() => userFs.readdir('/home/kullanici/locked')).toThrowError(expect.objectContaining({ code: 'EACCES' }));
+    expect(() => userFs.writeFile('/home/kullanici/locked/new', 'x')).toThrowError(expect.objectContaining({ code: 'EACCES' }));
+
+    hostFs.chmod('/home/kullanici/locked', 0o300);
+    expect(() => userFs.readdir('/home/kullanici/locked')).toThrowError(expect.objectContaining({ code: 'EACCES' }));
+    expect(() => userFs.writeFile('/home/kullanici/locked/new', 'x')).not.toThrow();
+  });
+
+  it('does not expose internal capabilities or mutable/raw tree access on the user view', () => {
+    const hostFs = createDefaultFS();
+    const userFs = createUserFileSystemView(hostFs);
+    const runtimeView = userFs as unknown as Record<string, unknown>;
+    expect(runtimeView.withExecutionContext).toBeUndefined();
+    expect(runtimeView.createInternalExecutionContext).toBeUndefined();
+    expect(runtimeView.executionContext).toBeUndefined();
+    expect(runtimeView.toJSON).toBeUndefined();
+    expect(runtimeView.constructor).toBeUndefined();
+    expect(Object.getPrototypeOf(userFs)).toBeNull();
+    expect(Object.getOwnPropertyNames(userFs)).toEqual([]);
+    expect(Reflect.ownKeys(userFs)).toEqual([]);
+    expect(((userFs.root as unknown as DirNode).children as Record<string, FsNode>).root).toBeUndefined();
+
+    const exposed = userFs.lookup('/etc/hostname');
+    exposed.mode = 0o777;
+    expect(hostFs.lookup('/etc/hostname').mode).toBe(0o644);
+    expect(() => userFs.chown('/home/kullanici/merhaba.txt', 'root')).toThrowError(expect.objectContaining({ code: 'EPERM' }));
+  });
+
+  it('imports legacy JSON trees without numeric owner fields', () => {
+    const legacy = createDefaultFS().toJSON();
+    const stripIds = (node: FsNode) => {
+      delete node.uid;
+      delete node.gid;
+      if (node.type === 'dir') Object.values(node.children).forEach(stripIds);
+    };
+    stripIds(legacy);
+
+    const restored = VirtualFS.fromJSON(legacy);
+    expect(restored.lookup('/home/kullanici').uid).toBe(1000);
+    expect(restored.lookup('/etc').uid).toBe(0);
+    expect(restored.readFile('/etc/hostname')).toBe('klu\n');
   });
 });
 

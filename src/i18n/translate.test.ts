@@ -1,5 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { translate } from './translate';
+import { loadLanguageResources } from './loadLanguage';
+
+beforeAll(async () => {
+  await Promise.all([loadLanguageResources('tr'), loadLanguageResources('en')]);
+});
 
 describe('i18n translate function', () => {
   it('returns Turkish translations when lang is tr', () => {
@@ -23,9 +28,8 @@ describe('i18n translate function', () => {
     ).toBe('3/10 lessons · 30%');
   });
 
-  it('falls back to Turkish when key is missing in English', () => {
-    // If a nested key exists in TR but not in EN, it returns TR text
-    expect(translate('en', 'modes.lessons')).toBe('Lessons');
+  it('returns the key when a selected-language key is missing', () => {
+    expect(translate('en', 'missing.translation.key')).toBe('missing.translation.key');
   });
 
   it('returns the key itself if not found anywhere', () => {

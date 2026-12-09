@@ -1,8 +1,11 @@
-import { tr } from './dictionaries/tr';
-import { en } from './dictionaries/en';
 import type { Lang } from './types';
 
-const DICTIONARIES = { tr, en };
+type Dictionary = Record<string, unknown>;
+const dictionaries: Partial<Record<Lang, Dictionary>> = {};
+
+export function registerDictionary(lang: Lang, dictionary: Dictionary): void {
+  dictionaries[lang] = dictionary;
+}
 
 function getNestedValue(obj: unknown, path: string): string | undefined {
   if (!obj || typeof obj !== 'object') return undefined;
@@ -24,12 +27,7 @@ export function translate(
   params?: Record<string, string | number>,
 ): string {
   // 1. Try selected language
-  let text = getNestedValue(DICTIONARIES[lang], key);
-
-  // 2. Fallback to Turkish if selected language missing or empty
-  if (text === undefined && lang !== 'tr') {
-    text = getNestedValue(DICTIONARIES.tr, key);
-  }
+  const text = getNestedValue(dictionaries[lang], key);
 
   // 3. Fallback to key itself
   if (text === undefined) {

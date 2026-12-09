@@ -14,6 +14,7 @@ export const DEFAULT_SEED: FsSeed = {
     '/usr/bin',
     '/usr/share/doc',
     '/var/log',
+    '/var/klu-remotes',
     '/var/www',
   ],
   files: {
@@ -50,6 +51,8 @@ export function createDefaultFS(extra?: FsSeed, now?: () => number): VirtualFS {
   fs.chown('/home', 'root');
   fs.chown('/root', 'root', { mode: 0o700 });
   fs.chown('/tmp', 'root', { mode: 0o777 });
+  // The simulator's local bare remotes live in a user-managed virtual store.
+  fs.chown('/var/klu-remotes', fs.user, { mode: 0o755 });
   if (extra) fs.seed(extra);
   return fs;
 }

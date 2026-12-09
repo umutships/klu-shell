@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { LanguageProvider, useI18n } from '../i18n/I18nProvider';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { LANG_STORAGE_KEY } from '../i18n/storage';
+import { loadLanguageResources } from '../i18n/loadLanguage';
 
 function TestApp() {
   const { lang, t } = useI18n();
@@ -20,6 +21,7 @@ describe('LanguageSwitcher Component', () => {
   let container: HTMLDivElement;
 
   beforeEach(() => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     localStorage.clear();
     document.documentElement.lang = 'tr';
     container = document.createElement('div');
@@ -34,10 +36,12 @@ describe('LanguageSwitcher Component', () => {
           <TestApp />
         </LanguageProvider>,
       );
+      await loadLanguageResources('tr');
     });
 
     const langSpan = container.querySelector('[data-testid="current-lang"]');
     const textSpan = container.querySelector('[data-testid="sample-text"]');
+    if (!langSpan) throw new Error(container.innerHTML);
     expect(langSpan?.textContent).toBe('tr');
     expect(textSpan?.textContent).toBe('Dersler');
     expect(document.documentElement.lang).toBe('tr');
@@ -50,6 +54,7 @@ describe('LanguageSwitcher Component', () => {
 
     await act(async () => {
       enButton.click();
+      await loadLanguageResources('en');
     });
 
     expect(langSpan?.textContent).toBe('en');
@@ -61,6 +66,7 @@ describe('LanguageSwitcher Component', () => {
     const trButton = buttons[0] as HTMLButtonElement;
     await act(async () => {
       trButton.click();
+      await loadLanguageResources('tr');
     });
 
     expect(langSpan?.textContent).toBe('tr');

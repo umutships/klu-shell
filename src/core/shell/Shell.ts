@@ -1,4 +1,4 @@
-import { FsError, fsErrorMessage, type VirtualFS } from '../fs/VirtualFS';
+import { createUserExecutionContext, createUserFileSystemView, FsError, fsErrorMessage, type UserExecutionContext, type VirtualFS } from '../fs/VirtualFS';
 import { expandGlob } from './glob';
 import { parse, ParseError, type Pipeline, type SimpleCommand } from './parser';
 import type { CommandRegistry } from './registry';
@@ -25,6 +25,8 @@ const MAX_HISTORY = 500;
 /** Executes command lines against a virtual file system. UI agnostic. */
 export class Shell {
   fs: VirtualFS;
+  /** User identity for this shell; no system capability is ever stored here. */
+  executionContext: UserExecutionContext;
   readonly registry: CommandRegistry;
   readonly hostname: string;
   cwd: string;
@@ -37,7 +39,8 @@ export class Shell {
   private listeners = new Set<Listener>();
 
   constructor(options: ShellOptions) {
-    this.fs = options.fs;
+    this.executionContext = createUserExecutionContext(options.fs.user, options.fs.uid, options.fs.gid);
+    this.fs = createUserFileSystemView(options.fs, this.executionContext);
     this.registry = options.registry;
     this.hostname = options.hostname ?? 'klu';
     this.cwd = options.cwd ?? this.fs.home;
@@ -179,7 +182,8 @@ export class Shell {
 
   /** Replace the file system (e.g. when a lesson starts) and reset the cwd. */
   reset(fs: VirtualFS, cwd?: string, extraProcesses?: (Partial<ShellProcess> & { pid: number; command: string })[]): void {
-    this.fs = fs;
+    this.executionContext = createUserExecutionContext(fs.user, fs.uid, fs.gid);
+    this.fs = createUserFileSystemView(fs, this.executionContext);
     this.cwd = cwd ? fs.resolve(cwd) : fs.home;
     this.prevCwd = null;
     this.lastExitCode = 0;
@@ -397,7 +401,7 @@ export class Shell {
           ctx.stderr(`bash: ${name}: Is a directory\n`);
           return 126;
         }
-        if ((node.mode & 0o111) === 0) {
+        if (!this.fs.canExecute(abs)) {
           ctx.stderr(`bash: ${name}: Permission denied\n`);
           return 126;
         }
@@ -439,8 +443,10 @@ export class Shell {
   private expandWords(cmd: SimpleCommand): string[] {
     const out: string[] = [];
     for (const w of cmd.words) {
-      if (w.glob) out.push(...expandGlob(w.value, this.fs, this.cwd));
-      else out.push(w.value);
+      const value = w.expand?.(this.env) ?? w.value;
+      if (value === '' && !w.keepEmpty) continue;
+      if (w.glob) out.push(...expandGlob(value, this.fs, this.cwd));
+      else out.push(value);
     }
     return out;
   }

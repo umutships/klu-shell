@@ -1,4 +1,4 @@
-import { dirname, joinPath, type FsNode, type VirtualFS } from '../fs/VirtualFS';
+import { dirname, joinPath, withInternalFileSystem, type FsNode, type VirtualFS } from '../fs/VirtualFS';
 import { buildConflictContent } from './diff';
 import { GitIgnore } from './gitignore';
 import type {
@@ -1446,6 +1446,25 @@ export class GitRepo {
     branchName?: string,
     options: { setUpstream?: boolean } = {},
   ): GitPushResult {
+    this.fs.assertCanWriteDirectory(this.gitDir);
+    this.getCurrentBranch();
+    this.getCommits();
+    this.getConfig();
+    this.getIndex();
+    this.fs.assertCanWriteDirectory(joinPath(this.gitDir, 'refs/remotes'));
+    const branch = branchName ?? this.getCurrentBranch() ?? 'main';
+    const remote = remoteName ?? this.getUpstream(branch)?.remote;
+    if (remote) this.fs.assertCanWriteFile(joinPath(this.gitDir, 'refs/remotes', remote, branch));
+    if (options.setUpstream) this.fs.assertCanWriteFile(joinPath(this.gitDir, 'config.json'));
+    return withInternalFileSystem(this.fs, (systemFs) =>
+      new GitRepo(systemFs, this.repoRoot, this.isBare).pushInternal(remoteName, branchName, options));
+  }
+
+  private pushInternal(
+    remoteName?: string,
+    branchName?: string,
+    options: { setUpstream?: boolean } = {},
+  ): GitPushResult {
     const currentBranch = this.getCurrentBranch() ?? 'main';
     const localHash = (branchName ? this.getBranchCommitHash(branchName) : null) ?? this.getHeadCommitHash();
 
@@ -1544,6 +1563,52 @@ export class GitRepo {
   }
 
   pull(remoteName?: string, branchName?: string, author?: string): GitPullResult {
+    this.fs.assertCanWriteDirectory(this.gitDir);
+    this.getCurrentBranch();
+    this.getCommits();
+    this.getConfig();
+    this.getIndex();
+    this.fs.assertCanWriteDirectory(joinPath(this.gitDir, 'refs/remotes'));
+    this.fs.assertCanWriteFile(joinPath(this.gitDir, 'commits.json'));
+    this.fs.assertCanWriteFile(joinPath(this.gitDir, 'index.json'));
+    const current = this.getCurrentBranch() ?? 'main';
+    this.fs.assertCanWriteFile(joinPath(this.gitDir, 'refs/heads', current));
+    this.fs.assertCanWriteFile(this.mergeStatePath);
+    const upstream = this.getUpstream(current);
+    const remote = remoteName ?? upstream?.remote;
+    const branch = branchName ?? upstream?.merge.replace(/^refs\/heads\//, '') ?? current;
+    if (remote) this.fs.assertCanWriteFile(joinPath(this.gitDir, 'refs/remotes', remote, branch));
+    this.assertCanApplyRemoteTree(remoteName, branchName);
+    return withInternalFileSystem(this.fs, (systemFs) =>
+      new GitRepo(systemFs, this.repoRoot, this.isBare).pullInternal(remoteName, branchName, author));
+  }
+
+  private assertCanApplyRemoteTree(remoteName?: string, branchName?: string): void {
+    const currentBranch = this.getCurrentBranch() ?? 'main';
+    const upstream = this.getUpstream(currentBranch);
+    const remote = remoteName ?? upstream?.remote;
+    const branch = branchName ?? upstream?.merge.replace(/^refs\/heads\//, '') ?? currentBranch;
+    if (!remote) return;
+    const remoteConfig = this.getConfig().remotes[remote];
+    if (!remoteConfig) return;
+    const localTree = this.getHeadCommit()?.tree ?? {};
+
+    withInternalFileSystem(this.fs, (systemFs) => {
+      const remoteRepo = GitRepo.open(systemFs, remotePathFor(systemFs, remoteConfig.url));
+      const hash = remoteRepo?.getBranchCommitHash(branch);
+      const remoteTree = hash ? remoteRepo?.getCommit(hash)?.tree : undefined;
+      if (!remoteTree) return;
+      const paths = new Set([...Object.keys(localTree), ...Object.keys(remoteTree)]);
+      for (const path of paths) {
+        if (localTree[path] === remoteTree[path]) continue;
+        const abs = this.toAbsPath(path);
+        if (path in remoteTree) this.fs.assertCanWriteFile(abs);
+        else this.fs.assertCanWriteDirectory(dirname(abs));
+      }
+    });
+  }
+
+  private pullInternal(remoteName?: string, branchName?: string, author?: string): GitPullResult {
     const currentBranch = this.getCurrentBranch() ?? 'main';
     let targetRemote = remoteName;
     let targetBranch = branchName;
@@ -1605,6 +1670,25 @@ export class GitRepo {
   }
 
   static clone(
+    fs: VirtualFS,
+    url: string,
+    targetDir?: string,
+    cwd = '/',
+  ): { repo: GitRepo; branch: string; targetDir: string; commitCount: number } {
+    let resolvedDir = targetDir;
+    if (!resolvedDir) {
+      const noGit = url.trim().replace(/\.git\/?$/, '');
+      const parts = noGit.split(/[/:]+/).filter(Boolean);
+      resolvedDir = parts[parts.length - 1] || 'repo';
+    }
+    const absTarget = fs.resolve(resolvedDir, cwd);
+    if (!fs.exists(absTarget)) fs.assertCanCreate(absTarget);
+    else fs.assertCanWriteDirectory(absTarget);
+    const result = withInternalFileSystem(fs, (systemFs) => GitRepo.cloneInternal(systemFs, url, resolvedDir, cwd));
+    return { ...result, repo: new GitRepo(fs, result.repo.repoRoot, result.repo.isBare) };
+  }
+
+  private static cloneInternal(
     fs: VirtualFS,
     url: string,
     targetDir?: string,

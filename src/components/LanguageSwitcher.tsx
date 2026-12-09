@@ -6,7 +6,7 @@ interface Props {
 }
 
 export function LanguageSwitcher({ className = '' }: Props) {
-  const { lang, setLang, t } = useI18n();
+  const { lang, setLang, t, isLoadingLanguage } = useI18n();
 
   const handleSelect = (nextLang: Lang) => {
     if (nextLang !== lang) {
@@ -23,6 +23,7 @@ export function LanguageSwitcher({ className = '' }: Props) {
       <button
         type="button"
         className={`lang-btn ${lang === 'tr' ? 'active' : ''}`}
+        disabled={isLoadingLanguage}
         aria-pressed={lang === 'tr'}
         onClick={() => handleSelect('tr')}
         title={t('languageSwitcher.tr')}
@@ -33,6 +34,7 @@ export function LanguageSwitcher({ className = '' }: Props) {
       <button
         type="button"
         className={`lang-btn ${lang === 'en' ? 'active' : ''}`}
+        disabled={isLoadingLanguage}
         aria-pressed={lang === 'en'}
         onClick={() => handleSelect('en')}
         title={t('languageSwitcher.en')}

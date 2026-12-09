@@ -1,9 +1,12 @@
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { Shell } from './Shell';
 import { VirtualFS } from '../fs/VirtualFS';
 import { createDefaultFS } from '../fs/defaultTree';
 import { createRegistry } from '../commands';
 import { localizeFixturePath, localizeFixtureText, resolveFixturePath } from '../../i18n/fixtureLocale';
+import { loadLanguageResources } from '../../i18n/loadLanguage';
+
+beforeAll(() => loadLanguageResources('en'));
 
 describe('Shell and command i18n support', () => {
   it('localizes fixture paths without rewriting remote URLs or overlapping names', () => {

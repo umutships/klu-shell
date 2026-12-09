@@ -1,9 +1,12 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { CongratsModal } from './CongratsModal';
 import { LanguageProvider, useI18n } from '../i18n/I18nProvider';
 import { translate } from '../i18n/translate';
+import { loadLanguageResources } from '../i18n/loadLanguage';
+
+beforeAll(() => Promise.all([loadLanguageResources('tr'), loadLanguageResources('en')]));
 
 function ModalTestHarness() {
   const { lang, setLang } = useI18n();
@@ -28,6 +31,7 @@ describe('CongratsModal localization', () => {
   });
 
   it('renders every completion message in the selected language and updates live', async () => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     localStorage.setItem('klu_lang', 'tr');
     container = document.createElement('div');
     document.body.appendChild(container);

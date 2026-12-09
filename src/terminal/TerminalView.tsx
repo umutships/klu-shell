@@ -1,5 +1,4 @@
-import { FitAddon } from '@xterm/addon-fit';
-import { Terminal, type ITheme } from '@xterm/xterm';
+import type { Terminal, ITheme } from '@xterm/xterm';
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import type { Shell } from '../core/shell/Shell';
 import type { CommandRecord } from '../core/shell/types';
@@ -64,51 +63,73 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
     const host = document.createElement('div');
     host.style.height = '100%';
     container.appendChild(host);
-    const small = window.matchMedia('(max-width: 600px)').matches;
-    const term = new Terminal({
-      convertEol: true,
-      cursorBlink: true,
-      fontFamily: '"JetBrains Mono", "Fira Code", "Cascadia Code", Menlo, Consolas, monospace',
-      fontSize: small ? 13 : 14,
-      lineHeight: 1.25,
-      scrollback: 2000,
-      theme: terminalTheme ?? THEME,
-      allowProposedApi: false,
-    });
-    const fit = new FitAddon();
-    term.loadAddon(fit);
-    term.open(host);
-    const safeFit = () => {
-      if (container.offsetWidth > 0 && container.offsetHeight > 0) {
-        try {
-          fit.fit();
-        } catch {
-          /* container not measurable yet */
+    let disposed = false;
+    let term: Terminal | null = null;
+    let sub: { dispose(): void } | null = null;
+    let observer: ResizeObserver | null = null;
+    const initialize = async () => {
+      const [{ Terminal }, { FitAddon }] = await Promise.all([
+        import('@xterm/xterm'),
+        import('@xterm/addon-fit'),
+        import('@xterm/xterm/css/xterm.css'),
+      ]);
+      if (disposed) return;
+      const small = window.matchMedia('(max-width: 600px)').matches;
+      const instance = new Terminal({
+        convertEol: true,
+        cursorBlink: true,
+        fontFamily: '"JetBrains Mono", "Fira Code", "Cascadia Code", Menlo, Consolas, monospace',
+        fontSize: small ? 13 : 14,
+        lineHeight: 1.25,
+        scrollback: 2000,
+        theme: terminalTheme ?? THEME,
+        allowProposedApi: false,
+      });
+      const fit = new FitAddon();
+      host.textContent = '';
+      container.removeAttribute('role');
+      container.removeAttribute('aria-live');
+      instance.loadAddon(fit);
+      instance.open(host);
+      const safeFit = () => {
+        if (container.offsetWidth > 0 && container.offsetHeight > 0) {
+          try {
+            fit.fit();
+          } catch {
+            /* container not measurable yet */
+          }
         }
-      }
+      };
+      safeFit();
+
+      const lineEditor = new LineEditor(instance, shell, { onExecuted: (r) => onExecutedRef.current?.(r) });
+      lineEditor.start();
+      const subscription = instance.onData((d) => lineEditor.handleData(d));
+
+      const resizeObserver = new ResizeObserver(() => safeFit());
+      resizeObserver.observe(container);
+
+      term = instance;
+      sub = subscription;
+      observer = resizeObserver;
+      termRef.current = instance;
+      editorRef.current = lineEditor;
+      instance.focus();
     };
-    safeFit();
-
-    const editor = new LineEditor(term, shell, { onExecuted: (r) => onExecutedRef.current?.(r) });
-    editor.start();
-    const sub = term.onData((d) => editor.handleData(d));
-
-    const observer = new ResizeObserver(() => safeFit());
-    observer.observe(container);
-
-    termRef.current = term;
-    editorRef.current = editor;
-    term.focus();
+    void initialize().catch(() => {
+      if (!disposed) host.textContent = 'Terminal could not be loaded.';
+    });
 
     return () => {
-      observer.disconnect();
-      sub.dispose();
+      disposed = true;
+      observer?.disconnect();
+      sub?.dispose();
       host.remove();
       termRef.current = null;
       editorRef.current = null;
       // xterm schedules an internal Viewport timer during open(); disposing
       // synchronously (e.g. StrictMode's mount/unmount/mount) makes it crash.
-      setTimeout(() => term.dispose(), 0);
+      if (term) setTimeout(() => term?.dispose(), 0);
     };
   }, [shell]);
 
@@ -138,5 +159,5 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
     resetScreen: (banner) => editorRef.current?.resetScreen(banner),
   }));
 
-  return <div className="terminal-host" ref={containerRef} onClick={() => termRef.current?.focus()} />;
+  return <div className="terminal-host" ref={containerRef} role="status" aria-live="polite" onClick={() => termRef.current?.focus()}>Loading terminal…</div>;
 });

@@ -924,4 +924,42 @@ describe('virtual git engine (phase 4: remotes, push, pull, clone)', () => {
     expect(rStatus.out).toContain('On branch main');
     expect(rStatus.out).toContain('nothing to commit, working tree clean');
   });
+
+  it('does not let internal remote access bypass local repository permissions', async () => {
+    const { run, fs } = await repoWithCommit();
+    await run('git init --bare /var/klu-remotes/locked-local');
+    await run('git remote add origin https://github.com/klu/locked-local.git');
+    fs.chmod('/home/kullanici/repo/.git', 0o555);
+
+    const push = await run('git push -u origin main');
+    expect(push.exitCode).not.toBe(0);
+    expect(JSON.parse(fs.readFile('/var/klu-remotes/locked-local/commits.json'))).toEqual([]);
+  });
+
+  it('does not let pull overwrite a read-only working file', async () => {
+    const { run, fs } = await repoWithCommit();
+    await run('git init --bare /var/klu-remotes/locked-worktree');
+    await run('git remote add origin https://github.com/klu/locked-worktree.git');
+    await run('git push -u origin main');
+
+    const { run: contributor } = shellOnFS(fs, '/home/kullanici/contributor');
+    await contributor('git clone https://github.com/klu/locked-worktree.git /home/kullanici/contributor');
+    await contributor('cd /home/kullanici/contributor');
+    await contributor('echo changed > ortak.txt');
+    await contributor('git add ortak.txt');
+    await contributor('git commit -m "remote update"');
+    await contributor('git push');
+
+    fs.chmod('/home/kullanici/repo/ortak.txt', 0o444);
+    const pull = await run('git pull');
+    expect(pull.exitCode).not.toBe(0);
+    expect(fs.readFile('/home/kullanici/repo/ortak.txt')).toBe('temel\n');
+  });
+
+  it('does not let clone write through protected destination directories', async () => {
+    const { run, fs } = createTestShell();
+    const clone = await run('git clone https://github.com/klu/not-a-seeded-repo.git /etc/escaped');
+    expect(clone.exitCode).not.toBe(0);
+    expect(fs.exists('/etc/escaped')).toBe(false);
+  });
 });

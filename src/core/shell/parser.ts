@@ -16,6 +16,10 @@ export type RedirectOp = '>' | '>>' | '<' | '2>' | '2>>' | '2>&1';
 
 export interface Word {
   value: string;
+  /** Re-evaluate expansions against the live environment at execution time. */
+  expand?: (vars: Record<string, string>) => string;
+  /** Whether an empty expansion should remain an argv element (quoted). */
+  keepEmpty?: boolean;
   /** True if the word contains unquoted `*`, `?` or `[` that should be globbed. */
   glob: boolean;
 }
@@ -60,7 +64,7 @@ export interface ParseEnv {
 
 const OPERATORS = ['&&', '||', '2>&1', '2>>', '>>', '2>', '|', ';', '>', '<', '&'];
 
-export function tokenize(input: string, env: ParseEnv): Token[] {
+export function tokenize(input: string, env: ParseEnv, deferVariables = false): Token[] {
   const tokens: Token[] = [];
   let i = 0;
   const n = input.length;
@@ -105,6 +109,7 @@ export function tokenize(input: string, env: ParseEnv): Token[] {
     let value = '';
     let glob = false;
     let quotedAny = false;
+    let dynamic = false;
     const wordStart = i;
     while (i < n) {
       const c = input[i];
@@ -135,6 +140,7 @@ export function tokenize(input: string, env: ParseEnv): Token[] {
             value += input[i + 1];
             i += 2;
           } else if (d === '$') {
+            dynamic = true;
             value += readVar();
           } else {
             value += d;
@@ -143,8 +149,10 @@ export function tokenize(input: string, env: ParseEnv): Token[] {
         }
         if (!closed) throw new ParseError('unexpected EOF while looking for matching `"\'');
       } else if (c === '$') {
+        dynamic = true;
         value += readVar();
       } else if (c === '~' && i === wordStart && (i + 1 >= n || '/ \t|;&<>'.includes(input[i + 1]))) {
+        dynamic = true;
         value += env.home;
         i++;
       } else {
@@ -154,14 +162,23 @@ export function tokenize(input: string, env: ParseEnv): Token[] {
       }
     }
     // Skip words that expanded to nothing and were never quoted (e.g. $UNSET)
-    if (value === '' && !quotedAny) continue;
-    tokens.push({ kind: 'word', word: { value, glob } });
+    if (value === '' && !quotedAny && (!dynamic || !deferVariables)) continue;
+    const source = input.slice(wordStart, i);
+    tokens.push({ kind: 'word', word: {
+      value,
+      glob,
+      keepEmpty: quotedAny,
+      ...(deferVariables ? { expand: (vars: Record<string, string>) => {
+        const expanded = tokenize(source, { vars, home: env.home }).find((token) => token.kind === 'word');
+        return expanded?.kind === 'word' ? expanded.word.value : '';
+      } } : {}),
+    } });
   }
   return tokens;
 }
 
 export function parse(input: string, env: ParseEnv): CommandList {
-  const tokens = tokenize(input, env);
+  const tokens = tokenize(input, env, true);
   const items: ListItem[] = [];
   let pipeline: Pipeline = { commands: [] };
   let current: SimpleCommand = { words: [], redirects: [] };

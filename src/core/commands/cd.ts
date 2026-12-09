@@ -50,6 +50,7 @@ AÇIKLAMA
         ctx.stderr(`bash: cd: ${target}: Not a directory\n`);
         return 1;
       }
+      ctx.fs.assertCanEnterDirectory(abs);
     } catch (err) {
       ctx.stderr(`bash: cd: ${target}: ${fsErrorMessage(err)}\n`);
       return 1;

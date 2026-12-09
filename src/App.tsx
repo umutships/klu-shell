@@ -13,17 +13,14 @@ import { createDefaultFS } from './core/fs/defaultTree';
 import { Shell } from './core/shell/Shell';
 import { quotePath } from './core/shell/parser';
 import type { CommandRecord } from './core/shell/types';
-import { ALL_LESSONS, findLesson, LEVELS } from './lessons/content';
 import { createLessonFS, lessonStartCwd, runLessonSetupCommands } from './lessons/session';
+import { loadLessonData } from './lessons/content/load';
 import { evaluateCommand, type FeedbackKey } from './lessons/validator';
 import { taskKey, useProgress } from './state/useProgress';
 import { TerminalView, type TerminalHandle } from './terminal/TerminalView';
 import { useTheme } from './themes/useTheme';
 import { useI18n } from './i18n/I18nProvider';
 import { localizeLesson, localizeLevels } from './i18n/localize';
-
-const FIRST_LESSON_ID = ALL_LESSONS[0].id;
-const MAIN_CURRICULUM_LESSONS = LEVELS.filter((l) => l.id !== 'level-0').flatMap((l) => l.lessons);
 
 const ansi = {
   green: (s: string) => `\x1b[1;32m${s}\x1b[0m`,
@@ -35,7 +32,39 @@ const plain = (md: string) => md.replace(/`([^`]+)`/g, '$1').replace(/\*\*([^*]+
 
 type MobileTab = 'lesson' | 'terminal' | 'tree';
 
+type LessonData = typeof import('./lessons/content');
+
 export default function App() {
+  const [lessonData, setLessonData] = useState<LessonData | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    void loadLessonData().then((data) => {
+      if (active) setLessonData(data);
+    }).catch(() => {
+      if (active) setLoadError(true);
+    });
+    return () => { active = false; };
+  }, [loadAttempt]);
+
+  if (!lessonData) {
+    if (loadError) {
+      return <div className="view-loading" role="alert">
+        Could not load lesson content. <button onClick={() => { setLoadError(false); setLoadAttempt((attempt) => attempt + 1); }}>Retry</button>
+      </div>;
+    }
+    return <div className="view-loading" role="status" aria-live="polite">Loading…</div>;
+  }
+
+  return <AppContent lessonData={lessonData} />;
+}
+
+function AppContent({ lessonData }: { lessonData: LessonData }) {
+  const { ALL_LESSONS, findLesson, LEVELS } = lessonData;
+  const FIRST_LESSON_ID = ALL_LESSONS[0].id;
+  const MAIN_CURRICULUM_LESSONS = LEVELS.filter((l) => l.id !== 'level-0').flatMap((l) => l.lessons);
   const { lang, t } = useI18n();
   const { progress, actions } = useProgress(FIRST_LESSON_ID);
 

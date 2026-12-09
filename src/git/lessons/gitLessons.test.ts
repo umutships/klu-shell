@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { createRegistry } from '../../core/commands';
 import { Shell } from '../../core/shell/Shell';
 import type { CommandRecord } from '../../core/shell/types';
@@ -11,6 +11,9 @@ import { gitLevel3 } from './gitLevel3';
 import { gitLevel4 } from './gitLevel4';
 import { GIT_STORAGE_KEY, loadProgress, STORAGE_KEY, useProgress } from '../../state/useProgress';
 import { localizeLesson } from '../../i18n/localize';
+import { loadLanguageResources } from '../../i18n/loadLanguage';
+
+beforeAll(() => loadLanguageResources('en'));
 
 function createTestShell(lesson = GIT_ALL_LESSONS[0], lang: 'tr' | 'en' = 'tr') {
   const fs = createLessonFS(lesson);

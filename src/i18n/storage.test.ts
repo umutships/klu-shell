@@ -1,5 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { loadLang, saveLang, isValidLang, applyDocumentLanguage, LANG_STORAGE_KEY } from './storage';
+import { loadLanguageResources } from './loadLanguage';
+
+beforeAll(async () => {
+  await Promise.all([loadLanguageResources('tr'), loadLanguageResources('en')]);
+});
 
 describe('i18n storage and document synchronization', () => {
   beforeEach(() => {

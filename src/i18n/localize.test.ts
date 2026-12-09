@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { beforeAll, describe, it, expect } from 'vitest';
 import { ALL_LESSONS, LEVELS } from '../lessons/content';
 import { GIT_ALL_LESSONS } from '../git/lessons';
 import { CHEAT_SHEET_DATA } from '../cheatsheet/data';
@@ -16,6 +16,9 @@ import {
   localizeGitIntro,
   getCommandDoc,
 } from './localize';
+import { loadLanguageResources } from './loadLanguage';
+
+beforeAll(() => loadLanguageResources('en'));
 
 describe('i18n content localization & coverage', () => {
   it('leaves content intact when lang is tr', () => {

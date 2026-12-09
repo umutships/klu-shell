@@ -10,6 +10,7 @@ import { GIT_ALL_LESSONS } from '../git/lessons';
 import { localizeFixturePath, localizeFixtureText } from './fixtureLocale';
 import { LanguageProvider } from './I18nProvider';
 import { LANG_STORAGE_KEY } from './storage';
+import { loadLanguageResources } from './loadLanguage';
 
 const TURKISH_PATH_PART = /(?:^|[/.~-])(?:notlar|belgeler|rapor|gorev(?:ler)?|yedek|kod|dosya(?:lar)?|klasor|eski\w*|yeni\w*|merhaba\w*|gizli\w*|sunucu|uygulama|sehirler|alisveris|betik|ozellik|ekip|buton|kullanici|calisma|proje(?:ler)?|cop|arsiv|okul|matematik|siir|sarki|tatil|muzik|resimler|indirilenler|taslak|liste|ilk(?:_\w+)?|numarali|gunluk|ayarlar|dizin)(?=$|[/.~-])/i;
 const FIXTURE_PATH_RE = /(?:~\/|\/)?(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:txt|log|sh|py|js|pdf|mp3|jpg|html|c|md|png|webm|gitignore|git|json|conf)/gi;
@@ -77,6 +78,7 @@ describe('English fixture path localization coverage', () => {
   });
 
   it('shows localized names in the File Tree and keeps clicked paths canonical', async () => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     localStorage.setItem(LANG_STORAGE_KEY, 'en');
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     const host = document.createElement('div');
@@ -95,9 +97,11 @@ describe('English fixture path localization coverage', () => {
           }),
         }),
       );
+      await loadLanguageResources('en');
     });
 
     const documentsLabel = [...host.querySelectorAll('.tree-label')].find((item) => item.textContent === 'Documents');
+    if (!documentsLabel) throw new Error(host.innerHTML);
     expect(documentsLabel).toBeDefined();
     expect(host.textContent).not.toContain('Belgeler');
     expect(documentsLabel?.closest('.tree-node')?.getAttribute('title')).toBe('/home/user/Documents');

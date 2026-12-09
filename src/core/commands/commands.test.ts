@@ -63,6 +63,15 @@ describe('shell basics', () => {
     expect((await run('echo $?')).out).toBe('1\n');
   });
 
+  it('expands variables immediately before each command in a list', async () => {
+    const { run, shell } = createTestShell();
+    expect((await run('A=1; echo $A')).out).toBe('1\n');
+    expect((await run('export B=2 && echo $B')).out).toBe('2\n');
+    expect((await run('cd /tmp && echo $PWD')).out).toBe('/tmp\n');
+    expect((await run('A=hello; B=world; echo $A $B')).out).toBe('hello world\n');
+    expect(shell.env.OLDPWD).toBe('/home/kullanici');
+  });
+
   it('prints --help for any command', async () => {
     const { run } = createTestShell();
     expect((await run('ls --help')).out).toContain('Kullanım: ls');
@@ -74,6 +83,29 @@ describe('shell basics', () => {
     shell.onExecute((r) => records.push(r.commands));
     await run('echo a | cat');
     expect(records).toEqual([[['echo', 'a'], ['cat']]]);
+  });
+});
+
+describe('shell permission enforcement', () => {
+  it('blocks protected paths, mode-zero access, writes without w, and directory access without x', async () => {
+    const { run, fs } = createTestShell();
+
+    expect((await run('cd /root')).exitCode).toBe(1);
+    expect((await run('echo blocked > /etc/blocked')).exitCode).toBe(1);
+    expect(fs.exists('/etc/blocked')).toBe(false);
+
+    await run('touch /tmp/noaccess');
+    await run('chmod 000 /tmp/noaccess');
+    expect((await run('cat /tmp/noaccess')).exitCode).toBe(1);
+    expect((await run('echo blocked > /tmp/noaccess')).exitCode).toBe(1);
+
+    await run('touch /tmp/read-only');
+    await run('chmod -w /tmp/read-only');
+    expect((await run('echo blocked > /tmp/read-only')).exitCode).toBe(1);
+
+    await run('mkdir /tmp/no-traverse');
+    await run('chmod 600 /tmp/no-traverse');
+    expect((await run('cd /tmp/no-traverse')).exitCode).toBe(1);
   });
 });
 

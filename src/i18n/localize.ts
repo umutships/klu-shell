@@ -6,17 +6,40 @@ import type { GitIntroData } from '../git/intro';
 import type { CommandDefinition } from '../core/shell/types';
 import { localizeFixtureText, localizeTaskCheck } from './fixtureLocale';
 
-import { EN_LESSONS, EN_LEVELS, EN_LESSON_EXTENSIONS, EN_LESSON_EXAMPLES } from './content/en/lessons';
-import { EN_GIT_LESSONS, EN_GIT_LEVELS } from './content/en/gitLessons';
-import { EN_CHEAT_SHEET } from './content/en/cheatsheet';
-import { EN_EXPLORE_TOOLS } from './content/en/explore';
-import { EN_GIT_INTRO } from './content/en/gitIntro';
-import { EN_COMMAND_DOCS } from './content/en/commandDocs';
+type EnglishContent = {
+  EN_LESSONS: typeof import('./content/en/lessons').EN_LESSONS;
+  EN_LEVELS: typeof import('./content/en/lessons').EN_LEVELS;
+  EN_LESSON_EXTENSIONS: typeof import('./content/en/lessons').EN_LESSON_EXTENSIONS;
+  EN_LESSON_EXAMPLES: typeof import('./content/en/lessons').EN_LESSON_EXAMPLES;
+  EN_GIT_LESSONS: typeof import('./content/en/gitLessons').EN_GIT_LESSONS;
+  EN_GIT_LEVELS: typeof import('./content/en/gitLessons').EN_GIT_LEVELS;
+  EN_CHEAT_SHEET: typeof import('./content/en/cheatsheet').EN_CHEAT_SHEET;
+  EN_EXPLORE_TOOLS: typeof import('./content/en/explore').EN_EXPLORE_TOOLS;
+  EN_GIT_INTRO: typeof import('./content/en/gitIntro').EN_GIT_INTRO;
+  EN_COMMAND_DOCS: typeof import('./content/en/commandDocs').EN_COMMAND_DOCS;
+};
+
+let english: EnglishContent | undefined;
+
+export function setEnglishContent(content: EnglishContent): void {
+  english = content;
+}
+
+const emptyEnglish = {
+  EN_LESSONS: {}, EN_LEVELS: {}, EN_LESSON_EXTENSIONS: {}, EN_LESSON_EXAMPLES: {},
+  EN_GIT_LESSONS: {}, EN_GIT_LEVELS: {}, EN_CHEAT_SHEET: [], EN_EXPLORE_TOOLS: {},
+  EN_GIT_INTRO: {}, EN_COMMAND_DOCS: {},
+} as unknown as EnglishContent;
+
+function en(): EnglishContent {
+  return english ?? emptyEnglish;
+}
 
 export function localizeLesson(lesson: Lesson, lang: Lang, isGit = false): Lesson {
   if (lang === 'tr') return lesson;
 
-  const overlayMap = isGit ? EN_GIT_LESSONS : EN_LESSONS;
+  const content = en();
+  const overlayMap = isGit ? content.EN_GIT_LESSONS : content.EN_LESSONS;
   const overlay: LessonTranslation | undefined = overlayMap[lesson.id];
 
   const localizedTasks = lesson.tasks.map((task) => {
@@ -46,8 +69,8 @@ export function localizeLesson(lesson: Lesson, lang: Lang, isGit = false): Lesso
     ...lesson,
     title: localizeFixtureText(overlay?.title ?? lesson.title, lang),
     summary: localizeFixtureText(overlay?.summary ?? lesson.summary, lang),
-    content: localizeFixtureText([overlay?.content, EN_LESSON_EXTENSIONS[lesson.id]].filter(Boolean).join('\n\n') || lesson.content, lang),
-    examples: (overlay?.examples ?? EN_LESSON_EXAMPLES[lesson.id] ?? lesson.examples).map((example) => localizeFixtureText(example, lang)),
+    content: localizeFixtureText([overlay?.content, content.EN_LESSON_EXTENSIONS[lesson.id]].filter(Boolean).join('\n\n') || lesson.content, lang),
+    examples: (overlay?.examples ?? content.EN_LESSON_EXAMPLES[lesson.id] ?? lesson.examples).map((example) => localizeFixtureText(example, lang)),
     tasks: localizedTasks,
   };
 }
@@ -55,7 +78,8 @@ export function localizeLesson(lesson: Lesson, lang: Lang, isGit = false): Lesso
 export function localizeLevel(level: Level, lang: Lang, isGit = false): Level {
   if (lang === 'tr') return level;
 
-  const levelOverlayMap = isGit ? EN_GIT_LEVELS : EN_LEVELS;
+  const content = en();
+  const levelOverlayMap = isGit ? content.EN_GIT_LEVELS : content.EN_LEVELS;
   const overlay: LevelTranslation | undefined = levelOverlayMap[level.id];
 
   return {
@@ -75,7 +99,7 @@ export function localizeCheatSheet(categories: CheatCategory[], lang: Lang): Che
   if (lang === 'tr') return categories;
 
   return categories.map((cat) => {
-    const catOverlay = EN_CHEAT_SHEET.find((c) => c.titleTr === cat.title);
+    const catOverlay = en().EN_CHEAT_SHEET.find((c) => c.titleTr === cat.title);
     if (!catOverlay) return cat;
 
     return {
@@ -96,7 +120,7 @@ export function localizeExplore(tools: ExploreTool[], lang: Lang): ExploreTool[]
   if (lang === 'tr') return tools;
 
   return tools.map((tool) => {
-    const overlay = EN_EXPLORE_TOOLS[tool.id];
+    const overlay = en().EN_EXPLORE_TOOLS[tool.id];
     if (!overlay) return tool;
 
     return {
@@ -117,7 +141,7 @@ export function localizeExplore(tools: ExploreTool[], lang: Lang): ExploreTool[]
 
 export function localizeGitIntro(data: GitIntroData, lang: Lang): GitIntroData {
   if (lang === 'tr') return data;
-  const overlay = EN_GIT_INTRO;
+  const overlay = en().EN_GIT_INTRO;
 
   return {
     header: {
@@ -194,7 +218,7 @@ export function getCommandDoc(cmd: CommandDefinition, lang: Lang): { summary: st
   if (lang === 'tr') {
     return { summary: cmd.summary, usage: cmd.usage, manPage: cmd.manPage };
   }
-  const overlay: CommandDocTranslation | undefined = EN_COMMAND_DOCS[cmd.name];
+  const overlay: CommandDocTranslation | undefined = en().EN_COMMAND_DOCS[cmd.name];
   return {
     summary: overlay?.summary ?? cmd.summary,
     usage: overlay?.usage ?? cmd.usage,

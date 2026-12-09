@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { ALL_COMMANDS } from '../core/commands';
 import { CHEAT_SHEET_DATA } from '../cheatsheet/data';
 import { EXPLORE_TOOLS } from '../explore/data';
@@ -16,6 +16,9 @@ import { EN_GIT_INTRO } from './content/en/gitIntro';
 import { EN_GIT_LESSONS, EN_GIT_LEVELS } from './content/en/gitLessons';
 import { EN_LESSONS, EN_LEVELS, EN_LESSON_EXAMPLES, EN_LESSON_EXTENSIONS } from './content/en/lessons';
 import { localizeFixtureText, localizeTaskCheck } from './fixtureLocale';
+import { loadLanguageResources } from './loadLanguage';
+
+beforeAll(() => loadLanguageResources('en'));
 
 const keys = (items: string[]) => [...items].sort();
 

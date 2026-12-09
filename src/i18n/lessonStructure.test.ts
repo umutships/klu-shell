@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { ALL_LESSONS } from '../lessons/content';
 import { GIT_ALL_LESSONS } from '../git/lessons';
 import { localizeLesson } from './localize';
+import { loadLanguageResources } from './loadLanguage';
+
+beforeAll(() => loadLanguageResources('en'));
 
 function structure(markdown: string) {
   const headings = [...markdown.matchAll(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/gm)].map((m) => m[1].length);
