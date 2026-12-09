@@ -36,6 +36,15 @@ describe('phase 4 Linux commands', () => {
     expect(result.out).toContain('/tmp/tree/a/b:');
   });
 
+  it('ls -R reports permission failures and does not traverse protected subdirectories', async () => {
+    const { run } = createTestShell({ files: { '/tmp/private-tree/locked/secret': 'hidden' } });
+    await run('chmod 000 /tmp/private-tree/locked');
+    const result = await run('ls -R /tmp/private-tree');
+    expect(result.exitCode).toBe(2);
+    expect(result.err).toContain('reddedildi');
+    expect(result.out).not.toContain('secret');
+  });
+
   it('supports ordered 2>&1 redirection and the virtual /dev/null device', async () => {
     const { run, fs } = createTestShell();
     const merged = await run('cat /tmp/not-here 2>&1');
