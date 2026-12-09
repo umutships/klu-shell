@@ -1150,6 +1150,24 @@ pre {
   padding: 10px 4px 6px 12px;
 }
 
+.terminal-view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.terminal-loading {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  pointer-events: none;
+}
+
 .terminal-host .xterm {
   height: 100%;
 }
@@ -2864,6 +2882,10 @@ pre {
   }
   .terminal-host {
     padding: 8px 2px 4px 8px;
+  }
+  .terminal-loading {
+    top: 8px;
+    left: 8px;
   }
   .key-bar button {
     min-height: 44px;

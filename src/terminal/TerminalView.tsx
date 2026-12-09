@@ -1,5 +1,5 @@
 import type { Terminal, ITheme } from '@xterm/xterm';
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { Shell } from '../core/shell/Shell';
 import type { CommandRecord } from '../core/shell/types';
 import { LineEditor } from './LineEditor';
@@ -54,6 +54,8 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
   const containerRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const editorRef = useRef<LineEditor | null>(null);
+  const [ready, setReady] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const onExecutedRef = useRef(onExecuted);
   onExecutedRef.current = onExecuted;
 
@@ -67,6 +69,8 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
     let term: Terminal | null = null;
     let sub: { dispose(): void } | null = null;
     let observer: ResizeObserver | null = null;
+    setReady(false);
+    setLoadError(false);
     const initialize = async () => {
       const [{ Terminal }, { FitAddon }] = await Promise.all([
         import('@xterm/xterm'),
@@ -86,9 +90,6 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
         allowProposedApi: false,
       });
       const fit = new FitAddon();
-      host.textContent = '';
-      container.removeAttribute('role');
-      container.removeAttribute('aria-live');
       instance.loadAddon(fit);
       instance.open(host);
       const safeFit = () => {
@@ -115,9 +116,10 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
       termRef.current = instance;
       editorRef.current = lineEditor;
       instance.focus();
+      setReady(true);
     };
     void initialize().catch(() => {
-      if (!disposed) host.textContent = 'Terminal could not be loaded.';
+      if (!disposed) setLoadError(true);
     });
 
     return () => {
@@ -159,5 +161,14 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
     resetScreen: (banner) => editorRef.current?.resetScreen(banner),
   }));
 
-  return <div className="terminal-host" ref={containerRef} role="status" aria-live="polite" onClick={() => termRef.current?.focus()}>Loading terminal…</div>;
+  return (
+    <div className="terminal-view">
+      <div className="terminal-host" ref={containerRef} onClick={() => termRef.current?.focus()} />
+      {!ready && (
+        <div className="terminal-loading" role={loadError ? 'alert' : 'status'} aria-live="polite">
+          {loadError ? 'Terminal could not be loaded.' : 'Loading terminal…'}
+        </div>
+      )}
+    </div>
+  );
 });

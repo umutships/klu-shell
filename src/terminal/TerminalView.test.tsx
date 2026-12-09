@@ -1,24 +1,27 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { flushSync } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TerminalView } from './TerminalView';
 import { createTestShell } from '../core/test/helpers';
 
-const state = vi.hoisted(() => ({ instances: [] as Array<{ dispose: ReturnType<typeof vi.fn> }> }));
+const state = vi.hoisted(() => ({ instances: [] as Array<{ dispose: ReturnType<typeof vi.fn>; writes: string[]; host: HTMLElement | null }> }));
 
 vi.mock('@xterm/xterm', () => ({
   Terminal: class {
     cols = 80;
     options: { theme?: unknown };
     dispose = vi.fn(() => undefined);
+    writes: string[] = [];
+    host: HTMLElement | null = null;
     constructor(options: { theme?: unknown }) {
       this.options = options;
       state.instances.push(this);
     }
     loadAddon() {}
-    open() {}
+    open(host: HTMLElement) { this.host = host; }
     focus() {}
-    write() {}
+    write(data: string) { this.writes.push(data); }
     onData() { return { dispose: vi.fn() }; }
   },
 }));
@@ -62,21 +65,41 @@ describe('TerminalView lazy xterm lifecycle', () => {
 
   it('loads on mount and disposes each terminal when closed and reopened', async () => {
     const { shell } = createTestShell();
-    await act(async () => {
-      root.render(createElement(TerminalView, { shell }));
-      await waitForTerminal(1);
+    act(() => {
+      flushSync(() => root.render(createElement(TerminalView, { shell })));
+      expect(host.querySelector('.terminal-loading')?.textContent).toBe('Loading terminal…');
     });
+    await act(async () => waitForTerminal(1));
     if (!state.instances.length) throw new Error(host.textContent ?? 'No terminal instance created');
     expect(state.instances).toHaveLength(1);
+    expect(host.querySelector('.terminal-loading')).toBeNull();
+    expect(host.textContent).not.toContain('Loading terminal');
+    expect(state.instances[0].writes.join('')).toContain('kullanici@klu');
 
     await act(async () => root.render(null));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(state.instances[0].dispose).toHaveBeenCalledOnce();
 
-    await act(async () => {
-      root.render(createElement(TerminalView, { shell }));
-      await waitForTerminal(2);
+    act(() => {
+      flushSync(() => root.render(createElement(TerminalView, { shell })));
+      expect(host.querySelector('.terminal-loading')?.textContent).toBe('Loading terminal…');
     });
+    await act(async () => waitForTerminal(2));
     expect(state.instances).toHaveLength(2);
+    expect(host.querySelector('.terminal-loading')).toBeNull();
+    expect(host.textContent).not.toContain('Loading terminal');
+  });
+
+  it('removes the React loading overlay after xterm renders the shell prompt', async () => {
+    const { shell } = createTestShell();
+    act(() => {
+      flushSync(() => root.render(createElement(TerminalView, { shell })));
+      expect(host.querySelector('.terminal-loading')?.textContent).toBe('Loading terminal…');
+    });
+
+    await act(async () => waitForTerminal(1));
+    expect(host.querySelector('.terminal-loading')).toBeNull();
+    expect(host.textContent).not.toContain('Loading terminal');
+    expect(state.instances[0].writes.join('')).toContain('kullanici@klu');
   });
 });
