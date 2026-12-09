@@ -1286,6 +1286,13 @@ export class GitRepo {
     const err = this.overwriteError(this.findOverwriteConflicts(fromTree, toTree), 'checkout');
     if (err) throw err;
 
+    for (const path of new Set([...Object.keys(fromTree), ...Object.keys(toTree)])) {
+      if (fromTree[path] === toTree[path]) continue;
+      const abs = this.toAbsPath(path);
+      if (path in toTree) this.fs.assertCanWriteFile(abs);
+      else this.fs.assertCanWriteDirectory(dirname(abs));
+    }
+
     this.applyTree(fromTree, toTree);
     this.setHeadRef(name);
     return { alreadyOn: false };

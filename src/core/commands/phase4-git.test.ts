@@ -22,6 +22,17 @@ describe('phase 4 Git checkout and commit', () => {
     expect((await run('cat f')).out).toBe('local\n');
   });
 
+  it('checks file permissions before changing branches and leaves HEAD intact', async () => {
+    const { run } = createTestShell();
+    await run('mkdir /tmp/permcheckout'); await run('cd /tmp/permcheckout'); await run('git init');
+    await run('echo base > f'); await run('git add .'); await run('git commit -m base');
+    await run('git checkout -b topic'); await run('echo topic > f'); await run('git add f'); await run('git commit -m topic');
+    await run('git checkout main'); await run('chmod 444 f');
+    expect((await run('git checkout topic')).exitCode).not.toBe(0);
+    expect((await run('git branch')).out).toContain('* main');
+    expect((await run('cat f')).out).toBe('base\n');
+  });
+
   it('commit -a stages tracked updates but leaves untracked files out', async () => {
     const { run } = createTestShell();
     await run('mkdir /tmp/repo'); await run('cd /tmp/repo'); await run('git init');
