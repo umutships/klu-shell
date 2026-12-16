@@ -54,6 +54,8 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
   const containerRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const editorRef = useRef<LineEditor | null>(null);
+  // Calls made while xterm is still loading; replayed once the editor exists.
+  const pendingRef = useRef<{ banner?: string; line?: string }>({});
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const onExecutedRef = useRef(onExecuted);
@@ -115,6 +117,10 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
       observer = resizeObserver;
       termRef.current = instance;
       editorRef.current = lineEditor;
+      const { banner, line } = pendingRef.current;
+      pendingRef.current = {};
+      if (banner !== undefined) lineEditor.resetScreen(banner);
+      if (line !== undefined) lineEditor.setValue(line);
       instance.focus();
       setReady(true);
     };
@@ -148,7 +154,8 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
       termRef.current?.focus();
     },
     setLine: (text) => {
-      editorRef.current?.setValue(text);
+      if (editorRef.current) editorRef.current.setValue(text);
+      else pendingRef.current.line = text;
       termRef.current?.focus();
     },
     sendKey: (data) => {
@@ -158,7 +165,10 @@ export const TerminalView = forwardRef<TerminalHandle, Props>(function TerminalV
     focus: () => termRef.current?.focus(),
     refreshPrompt: () => editorRef.current?.render(),
     printAbove: (text) => editorRef.current?.printAbove(text),
-    resetScreen: (banner) => editorRef.current?.resetScreen(banner),
+    resetScreen: (banner) => {
+      if (editorRef.current) editorRef.current.resetScreen(banner);
+      else pendingRef.current = { banner };
+    },
   }));
 
   return (

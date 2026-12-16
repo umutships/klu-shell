@@ -334,6 +334,18 @@ describe('VirtualFS operations', () => {
 });
 
 describe('VirtualFS permission boundary', () => {
+  it('lets the UI subscribe to changes made through a user view', () => {
+    const userFs = createUserFileSystemView(createDefaultFS());
+    const events: string[] = [];
+    const unsubscribe = userFs.subscribe((e) => events.push(`${e.action}:${e.path}`));
+    userFs.writeFile('/home/kullanici/yeni.txt', 'x');
+    expect(events).toContain('create:/home/kullanici/yeni.txt');
+    unsubscribe();
+    const count = events.length;
+    userFs.writeFile('/home/kullanici/diger.txt', 'x');
+    expect(events).toHaveLength(count);
+  });
+
   it('enforces file and directory mode bits through the shell filesystem view', () => {
     const hostFs = createDefaultFS();
     const userFs = createUserFileSystemView(hostFs);

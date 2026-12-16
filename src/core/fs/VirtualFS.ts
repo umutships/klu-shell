@@ -717,6 +717,8 @@ export function createUserFileSystemView(fs: VirtualFS, context = createUserExec
       if (property === 'user' || property === 'uid' || property === 'gid' || property === 'home' || property === 'now') {
         return Reflect.get(target, property, target);
       }
+      // Change notifications carry only paths; the UI (file tree, git graph) needs them.
+      if (property === 'subscribe') return target.subscribe.bind(target);
       const value = Reflect.get(target, property, target);
       if (typeof property === 'string' && USER_METHODS.has(property) && typeof value === 'function') {
         return (...args: unknown[]) => target.withExecutionContext(context, () => {
@@ -743,7 +745,7 @@ export function createUserFileSystemView(fs: VirtualFS, context = createUserExec
     setPrototypeOf() { return false; },
     has(_target, property) {
       return property === 'root' || property === 'user' || property === 'uid' || property === 'gid' ||
-        property === 'home' || property === 'now' || (typeof property === 'string' && USER_METHODS.has(property));
+        property === 'home' || property === 'now' || property === 'subscribe' || (typeof property === 'string' && USER_METHODS.has(property));
     },
     ownKeys() {
       return [];
