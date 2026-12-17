@@ -1,6 +1,10 @@
 /* Minimal same-origin app-shell cache. Bump this key when changing cache policy. */
-const CACHE_NAME = 'klu-app-shell-v1';
+const CACHE_NAME = 'klu-app-shell-v2';
 const APP_ROOT = '/';
+
+/* A half-finished deploy can answer a missing script/style URL with the HTML app shell (SPA fallback).
+   Such a response must never be stored or served under an asset URL, or the app stays blank. */
+const isHtml = (response) => (response.headers.get('content-type') || '').includes('text/html');
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -15,7 +19,7 @@ self.addEventListener('install', (event) => {
     await Promise.all(assets.map(async (url) => {
       try {
         const asset = await fetch(url, { cache: 'reload' });
-        if (asset.ok) await cache.put(url, asset);
+        if (asset.ok && !isHtml(asset)) await cache.put(url, asset);
       } catch { /* An individual optional asset must not prevent installation. */ }
     }));
     await self.skipWaiting();
@@ -48,10 +52,10 @@ self.addEventListener('fetch', (event) => {
   }
   event.respondWith((async () => {
     const cached = await caches.match(request);
-    if (cached) return cached;
+    if (cached && !isHtml(cached)) return cached;
     try {
       const response = await fetch(request);
-      if (response.ok) (await caches.open(CACHE_NAME)).put(request, response.clone());
+      if (response.ok && !isHtml(response)) (await caches.open(CACHE_NAME)).put(request, response.clone());
       return response;
     } catch {
       return Response.error();
