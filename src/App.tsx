@@ -394,6 +394,8 @@ function AppContent({ lessonData }: { lessonData: LessonData }) {
   }, [actions, activeShell.history, startLessonSession, t]);
 
   const showLevel0Banner = mode === 'lessons' && !hasCompletedAnyLevel0 && !bannerDismissed;
+  // Keep the {bold} placeholder in the text so the sentence can be split around the bold part.
+  const [level0CtaBefore, level0CtaAfter = ' →'] = t('level0Banner.cta', { bold: '{bold}' }).split('{bold}');
 
   return (
     <div className={`app app-mode-${mode} ${showFileTree ? 'with-tree' : ''}`}>
@@ -417,9 +419,9 @@ function AppContent({ lessonData }: { lessonData: LessonData }) {
             className="level0-callout-btn"
             onClick={() => goToLesson(level0FirstLessonId)}
           >
-            {t('level0Banner.cta', { bold: '' }).split('{bold}')[0]}
+            {level0CtaBefore}
             <strong>{t('level0Banner.boldText')}</strong>
-            {t('level0Banner.cta', { bold: '' }).split('{bold}')[1] ?? ' →'}
+            {level0CtaAfter}
           </button>
           <button
             className="level0-callout-close"
