@@ -3196,7 +3196,7 @@ pre {
 
 /* ------------------------------------------------------------------ header overlap fix
    Masaustunde ust cubuk (sekmeler, seviyeler, ilerleme, sag butonlar) birbirine
-   carpmasin diye: 1800px altinda sadece aktif seviyenin adi gorunur, "Yeni baslayanlar"
+   carpmasin diye: 2100px altinda sadece aktif seviyenin adi gorunur, "Yeni baslayanlar"
    rozeti gizlenir ve uzun ilerleme yazisi yerine kompakt "0/9" rozeti kullanilir. */
 @media (min-width: 768px) {
   .levels {
@@ -3208,7 +3208,7 @@ pre {
   }
 }
 
-@media (min-width: 768px) and (max-width: 1799.98px) {
+@media (min-width: 768px) and (max-width: 2099.98px) {
   .progress-text {
     display: none;
   }
@@ -3229,7 +3229,7 @@ pre {
   }
 }
 
-@media (min-width: 1401px) and (max-width: 1799.98px) {
+@media (min-width: 1401px) and (max-width: 2099.98px) {
   .mode-nav {
     flex-shrink: 0;
   }
