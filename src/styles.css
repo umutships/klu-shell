@@ -3194,52 +3194,84 @@ pre {
   border-radius: var(--radius);
 }
 
-/* ------------------------------------------------------------------ header overlap fix
-   Masaustunde ust cubuk (sekmeler, seviyeler, ilerleme, sag butonlar) birbirine
-   carpmasin diye: 2100px altinda sadece aktif seviyenin adi gorunur, "Yeni baslayanlar"
-   rozeti gizlenir ve uzun ilerleme yazisi yerine kompakt "0/9" rozeti kullanilir. */
+/* ------------------------------------------------------------------ lessons sub-bar
+   Dersler modunda seviyeler + ilerleme + Dosya Agaci ikinci satirda durur (Git ekranindaki gibi). */
+.app > .lessons-subbar {
+  flex-shrink: 0;
+}
+
+.lessons-subbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 6px 16px;
+  background: var(--bg-elev);
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.lessons-subbar .levels {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.lessons-subbar .level-pill {
+  padding: 4px 12px 4px 5px;
+}
+
+.lessons-subbar .level-name,
+.lessons-subbar .level-badge-intro {
+  display: inline-block;
+}
+
+.lessons-subbar .progress {
+  margin-left: auto;
+  flex: 0 0 auto;
+  gap: 10px;
+}
+
+.lessons-subbar .progress-segments {
+  gap: 4px;
+}
+
+.lessons-subbar .progress .segment {
+  width: 28px;
+}
+
+.lessons-subbar .progress-text {
+  display: inline;
+}
+
+@media (max-width: 1199.98px) {
+  .lessons-subbar .level-badge-intro {
+    display: none;
+  }
+}
+
+@media (max-width: 1149.98px) {
+  .lessons-subbar .level-pill:not(.active) .level-name {
+    display: none;
+  }
+  .lessons-subbar .level-pill:not(.active) {
+    padding-right: 8px;
+  }
+  .lessons-subbar .progress .segment {
+    width: 20px;
+  }
+}
+
+/* Phones keep the old single-line header: the sub-bar is hidden, the "0/9" badge stays in the header. */
+@media (max-width: 767.98px) {
+  .lessons-subbar {
+    display: none;
+  }
+}
+
 @media (min-width: 768px) {
-  .levels {
-    min-width: 0;
-    flex-shrink: 1;
-  }
-  .header-right-actions {
-    flex-shrink: 0;
-  }
-}
-
-@media (min-width: 768px) and (max-width: 2099.98px) {
-  .progress-text {
+  .header-progress-mobile {
     display: none;
-  }
-  .progress-badge {
-    display: inline-flex;
-    align-items: center;
-    flex-shrink: 0;
-    white-space: nowrap;
-    font-size: 0.78rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    line-height: 1;
-    padding: 5px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-elev);
-    color: var(--text);
-  }
-}
-
-@media (min-width: 1401px) and (max-width: 2099.98px) {
-  .mode-nav {
-    flex-shrink: 0;
-  }
-  .level-badge-intro {
-    display: none;
-  }
-  .level-pill:not(.active) .level-name {
-    display: none;
-  }
-  .level-pill:not(.active) {
-    padding: 4px 8px 4px 5px;
   }
 }

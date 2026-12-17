@@ -44,6 +44,7 @@ export function Header({
   const mainPercent = mainLessons.length ? Math.round((mainDoneCount / mainLessons.length) * 100) : 0;
 
   return (
+    <>
     <header className="header">
       <div className="brand">
         {/* On mobile the menu is always available: the drawer also hosts mode navigation. */}
@@ -105,63 +106,17 @@ export function Header({
         </button>
       </nav>
 
+      {/* Phones only: compact "done/total" badge. The full progress lives in the sub-bar below. */}
       {mode === 'lessons' && (
-        <>
-          <div className="levels" role="tablist" aria-label={t('header.levelsAria')}>
-            {levels.map((lv, idx) => (
-              <span key={lv.id} className="level-pill-wrapper">
-                <button
-                  role="tab"
-                  aria-selected={lv.id === currentLevel.id}
-                  className={`level-pill ${lv.id === 'level-0' ? 'level-pill-intro' : ''} ${lv.id === currentLevel.id ? 'active' : ''}`}
-                  disabled={lv.comingSoon}
-                  title={lv.comingSoon ? t('header.lockedTitle', { title: lv.title }) : lv.description}
-                  onClick={() => lv.lessons[0] && onSelectLesson(lv.lessons[0].id)}
-                >
-                  <span className="level-num">{lv.number}</span>
-                  <span className="level-name">{lv.title}</span>
-                  {lv.id === 'level-0' && <span className="level-badge-intro">{t('header.beginnersBadge')}</span>}
-                  {lv.comingSoon && <span className="lock">🔒</span>}
-                </button>
-                {lv.id === 'level-0' && idx < levels.length - 1 && (
-                  <span className="levels-divider" aria-hidden="true" />
-                )}
-              </span>
-            ))}
-          </div>
-
-          <div
-            className="progress"
-            aria-label={
-              isLevel0
-                ? t('header.progressAriaIntro', { done: doneCount, total: lessons.length })
-                : t('header.progressAria', { done: doneCount, total: lessons.length, percent: mainPercent })
-            }
-          >
-            <div className="progress-segments">
-              {lessons.map((l, i) => (
-                <button
-                  key={l.id}
-                  className={`segment ${isLessonDone(l.id) ? 'done' : ''} ${l.id === currentLessonId ? 'current' : ''}`}
-                  title={`${i + 1}. ${l.title}`}
-                  onClick={() => onSelectLesson(l.id)}
-                />
-              ))}
-            </div>
-            <span className="progress-text">
-              {isLevel0
-                ? t('header.progressTextIntro', { done: doneCount, total: lessons.length })
-                : t('header.progressText', { done: doneCount, total: lessons.length, percent: mainPercent })}
-            </span>
-            <span className="progress-badge" aria-hidden="true">
-              {doneCount}/{lessons.length}
-            </span>
-          </div>
-        </>
+        <div className="progress header-progress-mobile">
+          <span className="progress-badge" aria-hidden="true">
+            {doneCount}/{lessons.length}
+          </span>
+        </div>
       )}
 
       <div className="header-right-actions">
-        {(mode === 'lessons' || mode === 'sandbox') && (
+        {mode === 'sandbox' && (
           <button
             className={`btn btn-small header-tree-btn ${showFileTree ? 'btn-primary' : 'btn-ghost'}`}
             onClick={onToggleFileTree}
@@ -175,5 +130,68 @@ export function Header({
         <ThemeSelector {...themeControls} />
       </div>
     </header>
+
+    {/* Second row (desktop, lessons mode): levels, progress and file tree, like the Git workspace bar. */}
+    {mode === 'lessons' && (
+      <div className="lessons-subbar">
+        <div className="levels" role="tablist" aria-label={t('header.levelsAria')}>
+          {levels.map((lv, idx) => (
+            <span key={lv.id} className="level-pill-wrapper">
+              <button
+                role="tab"
+                aria-selected={lv.id === currentLevel.id}
+                className={`level-pill ${lv.id === 'level-0' ? 'level-pill-intro' : ''} ${lv.id === currentLevel.id ? 'active' : ''}`}
+                disabled={lv.comingSoon}
+                title={lv.comingSoon ? t('header.lockedTitle', { title: lv.title }) : lv.description}
+                onClick={() => lv.lessons[0] && onSelectLesson(lv.lessons[0].id)}
+              >
+                <span className="level-num">{lv.number}</span>
+                <span className="level-name">{lv.title}</span>
+                {lv.id === 'level-0' && <span className="level-badge-intro">{t('header.beginnersBadge')}</span>}
+                {lv.comingSoon && <span className="lock">🔒</span>}
+              </button>
+              {lv.id === 'level-0' && idx < levels.length - 1 && (
+                <span className="levels-divider" aria-hidden="true" />
+              )}
+            </span>
+          ))}
+        </div>
+
+        <div
+          className="progress"
+          aria-label={
+            isLevel0
+              ? t('header.progressAriaIntro', { done: doneCount, total: lessons.length })
+              : t('header.progressAria', { done: doneCount, total: lessons.length, percent: mainPercent })
+          }
+        >
+          <div className="progress-segments">
+            {lessons.map((l, i) => (
+              <button
+                key={l.id}
+                className={`segment ${isLessonDone(l.id) ? 'done' : ''} ${l.id === currentLessonId ? 'current' : ''}`}
+                title={`${i + 1}. ${l.title}`}
+                onClick={() => onSelectLesson(l.id)}
+              />
+            ))}
+          </div>
+          <span className="progress-text">
+            {isLevel0
+              ? t('header.progressTextIntro', { done: doneCount, total: lessons.length })
+              : t('header.progressText', { done: doneCount, total: lessons.length, percent: mainPercent })}
+          </span>
+        </div>
+
+        <button
+          className={`btn btn-small header-tree-btn ${showFileTree ? 'btn-primary' : 'btn-ghost'}`}
+          onClick={onToggleFileTree}
+          title={t('header.fileTreeTitle')}
+          aria-pressed={showFileTree}
+        >
+          🗂️ <span className="header-tree-label">{t('header.fileTreeBtn')}</span>
+        </button>
+      </div>
+    )}
+    </>
   );
 }
