@@ -3193,3 +3193,53 @@ pre {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+
+/* ------------------------------------------------------------------ header overlap fix
+   Masaustunde ust cubuk (sekmeler, seviyeler, ilerleme, sag butonlar) birbirine
+   carpmasin diye: 1800px altinda sadece aktif seviyenin adi gorunur, "Yeni baslayanlar"
+   rozeti gizlenir ve uzun ilerleme yazisi yerine kompakt "0/9" rozeti kullanilir. */
+@media (min-width: 768px) {
+  .levels {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .header-right-actions {
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1799.98px) {
+  .progress-text {
+    display: none;
+  }
+  .progress-badge {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-elev);
+    color: var(--text);
+  }
+}
+
+@media (min-width: 1401px) and (max-width: 1799.98px) {
+  .mode-nav {
+    flex-shrink: 0;
+  }
+  .level-badge-intro {
+    display: none;
+  }
+  .level-pill:not(.active) .level-name {
+    display: none;
+  }
+  .level-pill:not(.active) {
+    padding: 4px 8px 4px 5px;
+  }
+}
